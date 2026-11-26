@@ -73,8 +73,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             role.ToTable("roles");
             role.HasData(
                 new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), Name = "Owner", NormalizedName = "OWNER", ConcurrencyStamp = "seed-owner-v1" },
-                new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"), Name = "BranchManager", NormalizedName = "BRANCHMANAGER", ConcurrencyStamp = "seed-manager-v1" },
-                new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000003"), Name = "Customer", NormalizedName = "CUSTOMER", ConcurrencyStamp = "seed-customer-v1" });
+                new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"), Name = "BranchManager", NormalizedName = "BRANCHMANAGER", ConcurrencyStamp = "seed-manager-v1" });
         });
         builder.Entity<IdentityUserRole<Guid>>().ToTable("user_roles");
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("user_claims");

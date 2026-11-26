@@ -1177,13 +1177,6 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "seed-manager-v1",
                             Name = "BranchManager",
                             NormalizedName = "BRANCHMANAGER"
-                        },
-                        new
-                        {
-                            Id = new Guid("00000000-0000-0000-0000-000000000003"),
-                            ConcurrencyStamp = "seed-customer-v1",
-                            Name = "Customer",
-                            NormalizedName = "CUSTOMER"
                         });
                 });
 

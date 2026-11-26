@@ -5370,8 +5370,7 @@
       "UserRole": {
         "enum": [
           "Owner",
-          "BranchManager",
-          "Customer"
+          "BranchManager"
         ]
       }
     },
