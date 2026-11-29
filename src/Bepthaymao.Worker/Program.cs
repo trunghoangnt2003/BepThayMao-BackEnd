@@ -9,6 +9,9 @@ using Bepthaymao.Worker;
 using Serilog;
 
 HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
+// Worker không phục vụ đăng nhập nên không có IAccessTokenIssuer (chỉ có ở API web); không kiểm toàn bộ DI lúc build
+// (Development bật mặc định), nhưng vẫn kiểm phạm vi scoped.
+builder.ConfigureContainer(new DefaultServiceProviderFactory(new ServiceProviderOptions { ValidateOnBuild = false, ValidateScopes = true }));
 builder.Services.AddSerilog((services, loggerConfiguration) =>
     loggerConfiguration
         .ConfigureBepthaymao(builder.Configuration, "bepthaymao-worker")
