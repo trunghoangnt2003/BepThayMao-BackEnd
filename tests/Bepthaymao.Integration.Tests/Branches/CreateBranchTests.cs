@@ -103,7 +103,6 @@ public sealed class CreateBranchTests(InfrastructureFixture infrastructure)
     [InlineData("branch", "phone", "\"12345\"", "branch.phone")]
     [InlineData("branch", "lat", "91", "branch.lat")]
     [InlineData("branch", "abandonedThresholdMinutes", "0", "branch.abandonedThresholdMinutes")]
-    [InlineData("branch", "telegramChatId", "0", "branch.telegramChatId")]
     [InlineData("manager", "password", "\"123456789\"", "manager.password")]
     [InlineData("manager", "identifier", "\"co khoang trang\"", "manager.identifier")]
     public async Task InvalidBodyReturnsCamelCaseErrors(string section, string field, string json, string expectedKey)

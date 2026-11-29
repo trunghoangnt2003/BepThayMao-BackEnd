@@ -73,12 +73,40 @@ public sealed class BranchTests
     }
 
     [Fact]
-    public void RejectsZeroTelegramChatIdWithoutChangingState()
+    public void TelegramLinkLifecycleKeepsStatusConsistent()
     {
-        Branch branch = CreateWith(Details() with { TelegramChatId = -1001234567890L });
+        Branch branch = CreateWith(Details());
+        Assert.Null(branch.TelegramChatId);
+        Assert.Null(branch.TelegramStatus);
+
+        Assert.Equal("telegramChatId", Assert.Throws<DomainRuleException>(() => branch.LinkTelegram(0, "x")).Rule);
+        branch.LinkTelegram(-1001234567890L, "  Bếp A  ");
+        Assert.Equal((-1001234567890L, "Bếp A", TelegramConnectionStatus.Connected), (branch.TelegramChatId, branch.TelegramChatTitle, branch.TelegramStatus));
+
+        branch.MarkTelegramError("Bot đã bị xóa khỏi group.");
+        Assert.Equal((TelegramConnectionStatus.Error, "Bot đã bị xóa khỏi group."), (branch.TelegramStatus, branch.TelegramLastError));
+        branch.MarkTelegramConnected();
+        Assert.Equal((TelegramConnectionStatus.Connected, (string?)null), (branch.TelegramStatus, branch.TelegramLastError));
+
+        branch.MigrateTelegramChat(-1007777777777L);
+        Assert.Equal(-1007777777777L, branch.TelegramChatId);
+
+        branch.UnlinkTelegram();
+        Assert.Equal((null, null, null), (branch.TelegramChatId, branch.TelegramChatTitle, branch.TelegramStatus));
+        branch.MarkTelegramError("bỏ qua khi chưa liên kết");
+        Assert.Null(branch.TelegramStatus);
+    }
+
+    [Fact]
+    public void OwnerDetailsNeverTouchTelegramLink()
+    {
+        Branch branch = CreateWith(Details());
+        branch.LinkTelegram(-1001234567890L, "Bếp A");
+
+        branch.ApplyOwnerDetails(Details() with { Name = "Tên mới" });
+
         Assert.Equal(-1001234567890L, branch.TelegramChatId);
-        Assert.Equal("telegramChatId", Assert.Throws<DomainRuleException>(() => branch.ApplyOwnerDetails(Details() with { TelegramChatId = 0 })).Rule);
-        Assert.Equal(-1001234567890L, branch.TelegramChatId);
+        Assert.Equal(TelegramConnectionStatus.Connected, branch.TelegramStatus);
     }
 
     [Fact]
@@ -97,7 +125,8 @@ public sealed class BranchTests
     [Fact]
     public void ApplyManagerSettingsChangesOnlyTheFourAllowedFields()
     {
-        Branch branch = CreateWith(Details() with { Lat = 11, Lng = 107, TelegramChatId = -1001234567890L, BankAccountNo = "0123456789", BankCode = "VCB", SepayAccountRef = "ref-1", IsActive = false });
+        Branch branch = CreateWith(Details() with { Lat = 11, Lng = 107, BankAccountNo = "0123456789", BankCode = "VCB", SepayAccountRef = "ref-1", IsActive = false });
+        branch.LinkTelegram(-1001234567890L, null);
         Assert.True(branch.ApplyManagerSettings(" 0912 345.678 ", new(7, 0), new(20, 0), 15));
         Assert.Equal("0912345678", branch.Phone);
         Assert.Equal(new TimeOnly(7, 0), branch.OpenTime);
@@ -131,5 +160,5 @@ public sealed class BranchTests
         Branch.Create(Guid.CreateVersion7(), Guid.CreateVersion7(), Details(name, address, phone), DateTimeOffset.Now);
 
     private static BranchDetails Details(string name = "Mẫu", string address = "Địa chỉ", string phone = "0901234567") =>
-        new(name, address, phone, 10, 106, new(6, 0), new(21, 30), 10, null, null, null, null, true);
+        new(name, address, phone, 10, 106, new(6, 0), new(21, 30), 10, null, null, null, true);
 }

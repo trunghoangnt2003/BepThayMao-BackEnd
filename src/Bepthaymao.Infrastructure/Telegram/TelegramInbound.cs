@@ -37,10 +37,12 @@ public sealed record TelegramInbound(
 
 public static partial class TelegramUpdateParser
 {
-    private const int _maxText = 64;
 
     [GeneratedRegex(@"^/start(?:@\w+)?\s+(?<code>\S+)$", RegexOptions.CultureInvariant)]
     private static partial Regex StartCommand();
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{22}$")]
+    private static partial Regex CodeShape();
 
     /// <summary>Trả null khi update không thuộc loại hỗ trợ hoặc thiếu trường bắt buộc (webhook vẫn trả 200).</summary>
     public static TelegramInbound? Parse(JsonElement root)
@@ -94,7 +96,7 @@ public static partial class TelegramUpdateParser
         Match start = StartCommand().Match(raw);
         string candidate = start.Success ? start.Groups["code"].Value : raw;
         long messageId = TryLong(message, "message_id", out long mid) ? mid : 0;
-        return new(updateId, TelegramInboundKind.LinkAttempt, chatId, null, fromId, Username(from), messageId, LinkCandidate: Cut(candidate, _maxText));
+        return new(updateId, TelegramInboundKind.LinkAttempt, chatId, null, fromId, Username(from), messageId, LinkCandidate: CodeShape().IsMatch(candidate) ? candidate : "");
     }
 
     private static string? Title(JsonElement chat) =>

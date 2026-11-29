@@ -9,6 +9,8 @@ internal sealed partial class TelegramInWorker(
     RabbitBroker broker,
     ILogger<TelegramInWorker> logger) : BackgroundService
 {
+    private DateTimeOffset _lastCleanup = DateTimeOffset.MinValue;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -21,6 +23,12 @@ internal sealed partial class TelegramInWorker(
                     using IServiceScope scope = scopes.CreateScope();
                     TelegramUpdateConsumer consumer = scope.ServiceProvider.GetRequiredService<TelegramUpdateConsumer>();
                     if (!await consumer.ConsumeOneAsync(channel, stoppingToken)) break;
+                }
+                if (DateTimeOffset.UtcNow - _lastCleanup > TimeSpan.FromHours(1))
+                {
+                    using IServiceScope cleanup = scopes.CreateScope();
+                    await cleanup.ServiceProvider.GetRequiredService<TelegramUpdateConsumer>().CleanupOldUpdatesAsync(stoppingToken);
+                    _lastCleanup = DateTimeOffset.UtcNow;
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

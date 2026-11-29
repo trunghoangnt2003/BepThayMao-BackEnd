@@ -54,7 +54,8 @@ internal sealed class PaymentWorld : IAsyncDisposable
             ["ConnectionStrings:Default"] = await infrastructure.CreateDatabaseAsync(),
             ["ConnectionStrings:RabbitMq"] = infrastructure.RabbitConnectionString,
             ["SePay:WebhookKey"] = Key,
-            ["Telegram:WebhookSecret"] = TelegramSecret
+            ["Telegram:WebhookSecret"] = TelegramSecret,
+            ["Telegram:BotUsername"] = "bep_test_bot"
         }, world.Clock);
         using IServiceScope scope = world.Factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -74,7 +75,7 @@ internal sealed class PaymentWorld : IAsyncDisposable
     }
 
     private Branch NewBranch(Guid id, Guid owner, string name, string account) => Branch.Create(id, owner,
-        new(name, "Test street", "0900000000", 10.7, 106.7, new(0, 0), new(23, 59), 10, null, account, BankCode, null, true), Clock.GetUtcNow());
+        new(name, "Test street", "0900000000", 10.7, 106.7, new(0, 0), new(23, 59), 10, account, BankCode, null, true), Clock.GetUtcNow());
 
     public IServiceScope OpenScope() => Factory.Services.CreateSystemScope();
 

@@ -71,7 +71,7 @@ public sealed class MatrixWorldFixture : IAsyncLifetime
 /// </summary>
 public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture) : IClassFixture<MatrixWorldFixture>
 {
-    private sealed record Endpoint(string Method, string Template, bool OwnerArea, bool PerBranch, int SuccessStatus, bool Owner1Resource = false)
+    private sealed record Endpoint(string Method, string Template, bool OwnerArea, bool PerBranch, int SuccessStatus, bool Owner1Resource = false, bool AnyStaff = false)
     {
         public string Key => $"{Method} {Template}";
     }
@@ -114,6 +114,17 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         new("GET", "/manager/overview", false, false, 200),
         new("GET", "/owner/notifications", true, false, 200),
         new("GET", "/manager/notifications", false, false, 200),
+        new("GET", "/owner/telegram/connections", true, false, 200),
+        new("GET", "/owner/telegram/discovered-chats", true, false, 200),
+        new("GET", "/owner/telegram/users", true, false, 200),
+        new("DELETE", "/owner/telegram/users/{userId}", true, false, 404),
+        // Group chưa được bot nhận diện nên Owner đúng cơ sở nhận 400, không phải 200 (không ghi dữ liệu mẫu).
+        new("PUT", "/owner/branches/{branchId}/telegram", true, true, 400),
+        new("DELETE", "/owner/branches/{branchId}/telegram", true, true, 204),
+        new("POST", "/owner/branches/{branchId}/telegram/test", true, true, 409),
+        new("POST", "/me/telegram/link-code", false, false, 200, AnyStaff: true),
+        new("GET", "/me/telegram/link", false, false, 200, AnyStaff: true),
+        new("DELETE", "/me/telegram/link", false, false, 204, AnyStaff: true),
     ];
 
     private static readonly string[] _subjects = ["Anonymous", "Owner1", "Owner2", "ManagerA1", "ManagerA2", "ManagerB1"];
@@ -127,7 +138,7 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
     private static int Expected(Endpoint endpoint, string subject, string branch)
     {
         if (subject == "Anonymous") return 401;
-        if (endpoint.OwnerArea != subject.StartsWith("Owner", StringComparison.Ordinal)) return 403;
+        if (!endpoint.AnyStaff && endpoint.OwnerArea != subject.StartsWith("Owner", StringComparison.Ordinal)) return 403;
         // Món/banner thuộc Owner1: Owner2 nhận 404 (không lộ sự tồn tại).
         if (endpoint.Owner1Resource) return subject == "Owner1" ? endpoint.SuccessStatus : 404;
         if (!endpoint.PerBranch) return endpoint.SuccessStatus;
@@ -180,7 +191,7 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         string path = "/api/v1" + endpoint.Template.Replace("{orderId}", Guid.Empty.ToString(), StringComparison.Ordinal).Replace("{branchId}", IdOf(branch).ToString(), StringComparison.Ordinal);
         if (path.Contains("{dishId}", StringComparison.Ordinal))
             path = path.Replace("{dishId}", (await DishFor(endpoint, subject, branch)).ToString(), StringComparison.Ordinal);
-        path = path.Replace("{kind}", "privacy", StringComparison.Ordinal);
+        path = path.Replace("{kind}", "privacy", StringComparison.Ordinal).Replace("{userId}", Guid.Empty.ToString(), StringComparison.Ordinal);
         if (path.Contains("{bannerId}", StringComparison.Ordinal))
             path = path.Replace("{bannerId}", (endpoint.Method == "DELETE" ? await fixture.CreateBannerAsync(fixture.World.Owner1Id) : fixture.Owner1Banner).ToString(), StringComparison.Ordinal);
         using HttpRequestMessage request = new(new HttpMethod(endpoint.Method), path);
@@ -209,6 +220,7 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
             ["manager"] = new JsonObject { ["identifier"] = $"quan-ly-ma-tran-{Interlocked.Increment(ref _createdManagers)}", ["password"] = "mat-khau-quan-ly-12" },
         },
         "PUT /owner/branches/{branchId}" => OwnerSettings(NameOf(branch)),
+        "PUT /owner/branches/{branchId}/telegram" => new JsonObject { ["chatId"] = -999 },
         "POST /owner/branches/{branchId}/manager/reset-password" => new JsonObject { ["newPassword"] = "mat-khau-moi-ma-tran-12" },
         "POST /owner/dishes" or "PUT /owner/dishes/{dishId}" => new JsonObject { ["name"] = "Món ma trận", ["price"] = 10000, ["category"] = "XoiMan" },
         "PUT /owner/branches/{branchId}/dishes/{dishId}/availability" or "PUT /manager/dishes/{dishId}/availability" => new JsonObject { ["isAvailable"] = true },

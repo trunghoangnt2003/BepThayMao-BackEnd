@@ -346,6 +346,72 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         Assert.Equal(-1007777777777, branch.TelegramChatId);
     }
 
+    private async Task SendTestRequestAsync()
+    {
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            eventId = Guid.NewGuid(),
+            type = "telegram.test_requested",
+            occurredAt = DateTimeOffset.UtcNow,
+            version = 1,
+            data = new { branchId = _world.BranchA }
+        }, TelegramJson.Options);
+        using IServiceScope scope = _world.OpenScope();
+        await scope.ServiceProvider.GetRequiredService<TelegramUpdateConsumer>().ProcessAsync(body, 0, Token);
+    }
+
+    [Fact]
+    public async Task TestRequestSendsMessageAndRecoversConnectionStatus()
+    {
+        using (IServiceScope scope = _world.OpenScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Branch branch = await db.Branches.SingleAsync(b => b.Id == _world.BranchA, Token);
+            branch.MarkTelegramError("Bot bị hạn chế quyền trong group.");
+            await db.SaveChangesAsync(Token);
+        }
+
+        await SendTestRequestAsync();
+
+        Assert.Equal(_groupA, Recorder().Messages[^1].ChatId);
+        using IServiceScope check = _world.OpenScope();
+        Branch saved = await check.ServiceProvider.GetRequiredService<AppDbContext>().Branches.AsNoTracking().SingleAsync(b => b.Id == _world.BranchA, Token);
+        Assert.Equal((TelegramConnectionStatus.Connected, (string?)null), (saved.TelegramStatus, saved.TelegramLastError));
+    }
+
+    [Fact]
+    public async Task TestRequestFailureMarksBranchErrorWithoutThrowing()
+    {
+        Recorder().FailChat(_groupA, 403);
+
+        await SendTestRequestAsync();
+
+        using IServiceScope scope = _world.OpenScope();
+        Branch saved = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Branches.AsNoTracking().SingleAsync(b => b.Id == _world.BranchA, Token);
+        Assert.Equal(TelegramConnectionStatus.Error, saved.TelegramStatus);
+        Assert.Contains("403", saved.TelegramLastError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CleanupRemovesOnlyUpdatesOlderThanSevenDays()
+    {
+        using (IServiceScope scope = _world.OpenScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            DateTimeOffset now = _world.Clock.GetUtcNow();
+            db.TelegramUpdates.AddRange(
+                new TelegramUpdate { UpdateId = 1, Type = "CallbackQuery", ReceivedAt = now.AddDays(-8) },
+                new TelegramUpdate { UpdateId = 2, Type = "CallbackQuery", ReceivedAt = now.AddDays(-6) });
+            await db.SaveChangesAsync(Token);
+        }
+
+        using (IServiceScope scope = _world.OpenScope())
+            await scope.ServiceProvider.GetRequiredService<TelegramUpdateConsumer>().CleanupOldUpdatesAsync(Token);
+
+        using IServiceScope check = _world.OpenScope();
+        Assert.Equal([2L], await check.ServiceProvider.GetRequiredService<AppDbContext>().TelegramUpdates.Select(u => u.UpdateId).ToListAsync(Token));
+    }
+
     [Fact]
     public async Task DuplicateEventIsProcessedOnce()
     {

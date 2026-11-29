@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<NotifierConsumer>();
         services.AddScoped<Application.Telegram.ITelegramWebhookIngest, Telegram.TelegramWebhookIngest>();
         services.AddScoped<Telegram.TelegramLinkService>();
+        services.AddScoped<Application.Telegram.ITelegramAdmin, Telegram.TelegramAdminService>();
         services.AddScoped<Telegram.TelegramOrderMessenger>();
         services.AddScoped<Telegram.TelegramUpdateConsumer>();
         services.AddScoped<Telegram.DelegatedCurrentUser>();

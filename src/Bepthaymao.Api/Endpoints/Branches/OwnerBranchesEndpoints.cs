@@ -28,11 +28,10 @@ public sealed record BranchOwnerSettingsRequest(
     string? BankAccountNo = null,
     string? BankCode = null,
     string? SepayAccountRef = null,
-    QrProvider QrProvider = QrProvider.VietQR,
-    long? TelegramChatId = null)
+    QrProvider QrProvider = QrProvider.VietQR)
 {
     internal BranchOwnerSettingsData ToData() => new(Name, Address, Phone, Lat, Lng, OpenTime, CloseTime,
-        AbandonedThresholdMinutes, BankAccountNo, BankCode, SepayAccountRef, IsActive, QrProvider, TelegramChatId);
+        AbandonedThresholdMinutes, BankAccountNo, BankCode, SepayAccountRef, IsActive, QrProvider);
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

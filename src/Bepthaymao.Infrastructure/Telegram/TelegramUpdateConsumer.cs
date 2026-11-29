@@ -44,7 +44,7 @@ public sealed class TelegramUpdateConsumer(
         EventEnvelope envelope = JsonSerializer.Deserialize<EventEnvelope>(body.Span, JsonSerializerOptions.Web) ?? throw new JsonException();
         if (envelope.Version != 1 || envelope.EventId == Guid.Empty || envelope.Data.ValueKind != JsonValueKind.Object)
             throw new FormatException("Sự kiện Telegram không hợp lệ.");
-        if (envelope.Type != TelegramWebhookIngest.EventType)
+        if (envelope.Type is not (TelegramWebhookIngest.EventType or TelegramAdminService.TestEventType))
         {
             await MarkInboxAsync(envelope.EventId, token);
             return;
@@ -52,6 +52,13 @@ public sealed class TelegramUpdateConsumer(
 
         db.ChangeTracker.Clear();
         if (await db.InboxMessages.AnyAsync(v => v.Consumer == MessagingTopology.TelegramInQueue && v.EventId == envelope.EventId, token)) return;
+
+        if (envelope.Type == TelegramAdminService.TestEventType)
+        {
+            await HandleTestMessageAsync(envelope.Data, token);
+            await MarkInboxAsync(envelope.EventId, token);
+            return;
+        }
 
         TelegramInbound update = envelope.Data.Deserialize<TelegramInbound>(TelegramJson.Options) ?? throw new JsonException();
         switch (update.Kind)
@@ -70,6 +77,13 @@ public sealed class TelegramUpdateConsumer(
                 break;
         }
         await MarkInboxAsync(envelope.EventId, token);
+    }
+
+    /// <summary>Xóa bản ghi chống trùng <c>telegram_updates</c> quá 7 ngày (Telegram không gửi lại update cũ hơn).</summary>
+    public async Task CleanupOldUpdatesAsync(CancellationToken token)
+    {
+        DateTimeOffset cutoff = clock.GetUtcNow().AddDays(-7);
+        await db.TelegramUpdates.Where(u => u.ReceivedAt < cutoff).ExecuteDeleteAsync(token);
     }
 
     private async Task HandleCallbackAsync(TelegramInbound update, CancellationToken token)
@@ -177,6 +191,24 @@ public sealed class TelegramUpdateConsumer(
         };
         _ = userId;
         await ReplySafelyAsync(update.ChatId, text, token);
+    }
+
+    private async Task HandleTestMessageAsync(JsonElement data, CancellationToken token)
+    {
+        if (!data.TryGetProperty("branchId", out JsonElement idElement) || !idElement.TryGetGuid(out Guid branchId)) throw new FormatException("Thiếu branchId.");
+        db.ChangeTracker.Clear();
+        Branch? branch = await db.Branches.SingleOrDefaultAsync(b => b.Id == branchId, token);
+        if (branch?.TelegramChatId is not long chatId) return;
+        try
+        {
+            await sender.SendHtmlAsync(chatId, "Tin thử từ hệ thống đặt xôi: kết nối Telegram hoạt động.", token);
+            branch.MarkTelegramConnected();
+            await db.SaveChangesAsync(token);
+        }
+        catch (TelegramPermanentException ex)
+        {
+            await messenger.MarkErrorAsync(branch, ex.Message, null, null, token);
+        }
     }
 
     private async Task HandleMembershipAsync(TelegramInbound update, CancellationToken token)

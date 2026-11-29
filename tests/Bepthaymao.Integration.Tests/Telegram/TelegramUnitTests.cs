@@ -102,6 +102,16 @@ public sealed class TelegramUnitTests
     }
 
     [Fact]
+    public void PrivateTextThatIsNotACodeIsNeverKeptInTheOutboxPayload()
+    {
+        TelegramInbound? inbound = Parse(
+            "{\"update_id\":16,\"message\":{\"message_id\":8,\"from\":{\"id\":9},\"chat\":{\"id\":9,\"type\":\"private\"},\"text\":\"số điện thoại của tôi là 0901234567\"}}");
+
+        Assert.Equal(TelegramInboundKind.LinkAttempt, inbound!.Kind);
+        Assert.Equal("", inbound.LinkCandidate);
+    }
+
+    [Fact]
     public void IgnoresGroupChatterButKeepsMigration()
     {
         Assert.Null(Parse("""{"update_id":12,"message":{"message_id":1,"from":{"id":1},"chat":{"id":-5,"type":"group"},"text":"abcDEF123_-abcDEF123_-"}}"""));

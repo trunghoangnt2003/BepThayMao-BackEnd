@@ -24,7 +24,7 @@ public static class MessagingTopology
         [InAppQueue] = ["payment.late", "payment.overpaid", "order.abandoned"],
         [NotifierQueue] = ["order.paid", "order.status_changed", "order.abandoned"],
         [RealtimeQueue] = ["order.created", "order.paid", "order.status_changed", "order.expired", "order.abandoned", "payment.overpaid"],
-        [TelegramInQueue] = ["telegram.update_received"],
+        [TelegramInQueue] = ["telegram.update_received", "telegram.test_requested"],
         ["webhook-out.q"] = _publicOrderEvents,
         ["report.q"] = ["report.export_requested"],
     };

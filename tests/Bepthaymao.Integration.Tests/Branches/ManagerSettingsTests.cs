@@ -33,7 +33,7 @@ public sealed class ManagerSettingsTests(InfrastructureFixture infrastructure)
         await world.WithDbAsync(async db =>
         {
             Branch branch = await db.Branches.SingleAsync(value => value.Id == branchId, TestContext.Current.CancellationToken);
-            branch.ApplyOwnerDetails(new(name, "1 Đường Thử, Quận 1", "0901234567", 10.77, 106.7, new(6, 0), new(21, 30), 10, -100999888L,
+            branch.ApplyOwnerDetails(new(name, "1 Đường Thử, Quận 1", "0901234567", 10.77, 106.7, new(6, 0), new(21, 30), 10,
                 "0123456789", "VCB", "sepay-" + name, true));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             return 0;
@@ -112,8 +112,8 @@ public sealed class ManagerSettingsTests(InfrastructureFixture infrastructure)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
         Branch stored = await world.WithDbAsync(db => db.Branches.AsNoTracking().SingleAsync(value => value.Id == world.BranchA1, TestContext.Current.CancellationToken));
-        Assert.Equal(("Cơ sở A1", true, 10.77, "0123456789", "VCB", "sepay-Cơ sở A1", -100999888L),
-            (stored.Name, stored.IsActive, stored.Lat, stored.BankAccountNo, stored.BankCode, stored.SepayAccountRef, stored.TelegramChatId));
+        Assert.Equal(("Cơ sở A1", true, 10.77, "0123456789", "VCB", "sepay-Cơ sở A1"),
+            (stored.Name, stored.IsActive, stored.Lat, stored.BankAccountNo, stored.BankCode, stored.SepayAccountRef));
         Assert.Equal(("0901234567", 10), (stored.Phone, stored.AbandonedThresholdMinutes));
     }
 

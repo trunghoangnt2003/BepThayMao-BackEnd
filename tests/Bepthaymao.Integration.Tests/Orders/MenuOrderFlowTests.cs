@@ -62,7 +62,7 @@ public sealed class MenuOrderFlowTests(InfrastructureFixture infrastructure) : I
     public async ValueTask DisposeAsync() => await _factory.DisposeAsync();
 
     private static BranchDetails Details(string name, double lat, double lng, TimeOnly open, TimeOnly close, bool bank) =>
-        new(name, "1 Đường Thử", "0901234567", lat, lng, open, close, 10, null, bank ? "0000000001" : null, bank ? "970436" : null, null, true);
+        new(name, "1 Đường Thử", "0901234567", lat, lng, open, close, 10, bank ? "0000000001" : null, bank ? "970436" : null, null, true);
 
     [Fact]
     public async Task PublicMenuListsSharedDishesWithBranchesWhereSoldOut()

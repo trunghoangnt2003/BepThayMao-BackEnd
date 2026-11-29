@@ -40,7 +40,7 @@ public sealed partial class Branch
     public bool ApplyOwnerDetails(BranchDetails details)
     {
         (string name, string address, string phone, double lat, double lng, TimeOnly openTime, TimeOnly closeTime,
-            int abandonedThresholdMinutes, long? telegramChatId, string? bankAccountNo,
+            int abandonedThresholdMinutes, string? bankAccountNo,
             string? bankCode, string? sepayAccountRef, bool isActive, QrProvider qrProvider) = details;
         if (!Enum.IsDefined(qrProvider)) throw new DomainRuleException("qrProvider", "Chọn VietQR hoặc SePay.");
         name = name.Trim();
@@ -52,17 +52,16 @@ public sealed partial class Branch
         if (!double.IsFinite(lat) || lat is < -90 or > 90) throw new DomainRuleException("lat", "Vĩ độ nằm trong khoảng từ -90 đến 90.");
         if (!double.IsFinite(lng) || lng is < -180 or > 180) throw new DomainRuleException("lng", "Kinh độ nằm trong khoảng từ -180 đến 180.");
         EnsureThreshold(abandonedThresholdMinutes);
-        if (telegramChatId == 0) throw new DomainRuleException("telegramChatId", "chat_id Telegram phải là số nguyên khác 0 (group có giá trị âm).");
         bankAccountNo = NormalizeOptional(bankAccountNo, 50, "bankAccountNo");
         bankCode = NormalizeOptional(bankCode, 20, "bankCode");
         sepayAccountRef = NormalizeOptional(sepayAccountRef, 100, "sepayAccountRef");
         bool changed = Name != name || Address != address || Phone != phone || OpenTime != openTime || CloseTime != closeTime || IsActive != isActive ||
             Lat != lat || Lng != lng || AbandonedThresholdMinutes != abandonedThresholdMinutes ||
-            TelegramChatId != telegramChatId || BankAccountNo != bankAccountNo || BankCode != bankCode || SepayAccountRef != sepayAccountRef || QrProvider != qrProvider;
+            BankAccountNo != bankAccountNo || BankCode != bankCode || SepayAccountRef != sepayAccountRef || QrProvider != qrProvider;
         QrProvider = qrProvider;
         (Name, Address, Phone, OpenTime, CloseTime, IsActive) = (name, address, phone, openTime, closeTime, isActive);
-        (Lat, Lng, AbandonedThresholdMinutes, TelegramChatId, BankAccountNo, BankCode, SepayAccountRef) =
-            (lat, lng, abandonedThresholdMinutes, telegramChatId, bankAccountNo, bankCode, sepayAccountRef);
+        (Lat, Lng, AbandonedThresholdMinutes, BankAccountNo, BankCode, SepayAccountRef) =
+            (lat, lng, abandonedThresholdMinutes, bankAccountNo, bankCode, sepayAccountRef);
         return changed;
     }
 
