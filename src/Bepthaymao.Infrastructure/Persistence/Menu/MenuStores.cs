@@ -87,7 +87,10 @@ internal sealed class OrderStore(AppDbContext context) : IOrderStore
         CancellationToken cancellationToken) =>
         await context.Orders.AsNoTracking().Include(order => order.Items)
             .Where(order => (branchId == null || order.BranchId == branchId) && (status == null || order.Status == status)
-                && (paymentStatus == null || order.PaymentStatus == paymentStatus))
+                && (paymentStatus == null
+                    || (paymentStatus == PaymentStatus.Paid
+                        ? (order.PaymentStatus == PaymentStatus.Paid || order.PaymentStatus == PaymentStatus.LatePaid)
+                        : order.PaymentStatus == paymentStatus)))
             .OrderByDescending(order => order.Status == OrderStatus.Paid && order.AbandonedAlertedAt != null)
             .ThenBy(order => order.Status == OrderStatus.Paid && order.AbandonedAlertedAt != null ? order.PaidRecordedAt : null)
             .ThenByDescending(order => order.CreatedAt)

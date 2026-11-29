@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ensureEnvFile, buildApiEnv } from './env-file.mjs';
+import { ensureEnvFile, buildApiEnv, buildWorkerEnv } from './env-file.mjs';
 test('dev secrets are generated once and host allowlist supports Docker SSR', () => {
   const directory = mkdtempSync(join(tmpdir(), 'bep-env-'));
   try {
@@ -56,4 +56,14 @@ test('seed account configuration reaches the CLI without generated passwords', (
   const input = { SEED_OWNER_USERNAME: 'owner', SEED_OWNER_NAME: 'Owner', SEED_OWNER_PASSWORD: 'test-seed-only-password', SEED_MANAGER_PASSWORD: 'test-manager-only-password' };
   const actual = buildApiEnv(input);
   for (const [key, value] of Object.entries(input)) assert.equal(actual[key], value);
+});
+
+test('Telegram bot token reaches Worker env only, not API env', () => {
+  const input = { Telegram__Mode: 'Live', Telegram__BotToken: '123456:fake-token-for-test' };
+  const api = buildApiEnv(input);
+  const worker = buildWorkerEnv(input);
+  assert.equal(api.Telegram__Mode, 'Live');
+  assert.equal(api.Telegram__BotToken, undefined);
+  assert.equal(worker.Telegram__Mode, 'Live');
+  assert.equal(worker.Telegram__BotToken, '123456:fake-token-for-test');
 });

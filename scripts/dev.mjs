@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { ensureEnvFile, buildApiEnv } from './lib/env-file.mjs';
+import { ensureEnvFile, buildApiEnv, buildWorkerEnv } from './lib/env-file.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const envPath = resolve(root, 'deploy/.env');
@@ -21,7 +21,7 @@ if (command === 'up' || command === 'down') {
   const child = spawn('dotnet', ['run', '--project', 'src/Bepthaymao.Api', '--', 'db', ...dbArgs], { cwd: root, env: buildApiEnv(env), stdio: 'inherit' });
   child.on('exit', code => { process.exitCode = code ?? 1; });
 } else if (command === 'worker') {
-  const child = spawn('dotnet', ['run', '--project', 'src/Bepthaymao.Worker'], { cwd: root, env: buildApiEnv(env), stdio: 'inherit' });
+  const child = spawn('dotnet', ['run', '--project', 'src/Bepthaymao.Worker'], { cwd: root, env: buildWorkerEnv(env), stdio: 'inherit' });
   process.on('SIGINT', () => child.kill('SIGINT'));
   child.on('exit', code => { process.exitCode = code ?? 1; });
 } else if (command === 'api') {

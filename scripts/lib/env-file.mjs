@@ -42,3 +42,10 @@ export function buildApiEnv(env) {
     ...Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('Jwt__') || key.startsWith('Auth__') || key.startsWith('SePay__') || key.startsWith('SEED_'))),
   };
 }
+
+export function buildWorkerEnv(env) {
+  return {
+    ...buildApiEnv(env),
+    ...Object.fromEntries(Object.entries(env).filter(([key, value]) => key.startsWith('Telegram__') && value)),
+  };
+}
