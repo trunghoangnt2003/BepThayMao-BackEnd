@@ -150,6 +150,8 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
         return order.ToDto(branch.Name, includeCustomer: true);
     }
 
+    private const int _paymentPageSize = 10;
+
     public async Task<IReadOnlyList<PaymentView>> ListAsync(int page, CancellationToken cancellationToken)
     {
         if (user.OwnerId is null && user.BranchId is null) throw new ForbiddenException();
@@ -158,7 +160,7 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
         query = user.Role == UserRole.Owner ? query.Where(payment => payment.OwnerId == user.OwnerId)
             : query.Where(payment => payment.BranchId == user.BranchId);
         return await query.OrderByDescending(payment => payment.ReceivedAt).ThenBy(payment => payment.Id)
-            .Skip((Math.Clamp(page, 1, 100000) - 1) * 20).Take(20)
+            .Skip((Math.Clamp(page, 1, 100000) - 1) * _paymentPageSize).Take(_paymentPageSize)
             .Select(payment => new PaymentView(payment.Id, payment.OrderId, payment.BranchId, payment.Method, payment.Status,
                 payment.Amount, payment.OverpaidAmount, payment.Reason, payment.ActionRequired, payment.OccurredAt, payment.ReceivedAt,
                 payment.ConfirmedByUserId, payment.Note, payment.SePayTransactionId,
