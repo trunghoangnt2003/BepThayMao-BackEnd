@@ -19,7 +19,7 @@ namespace Bepthaymao.Integration.Tests.Messaging;
 /// </summary>
 public sealed class OutboxDeliveryTests(InfrastructureFixture infrastructure) : IClassFixture<InfrastructureFixture>, IAsyncLifetime
 {
-    private static readonly string[] _allQueues = ["inapp.q", "notifier.q", "realtime.q", "webhook-out.q", "report.q"];
+    private static readonly string[] _allQueues = ["inapp.q", "notifier.q", "realtime.q", "telegram-in.q", "webhook-out.q", "report.q"];
     private PaymentWorld _world = null!;
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

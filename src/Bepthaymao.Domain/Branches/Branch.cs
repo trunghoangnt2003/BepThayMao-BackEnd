@@ -13,6 +13,9 @@ public sealed partial class Branch
     public double Lng { get; private set; }
     public int AbandonedThresholdMinutes { get; private set; }
     public long? TelegramChatId { get; private set; }
+    public string? TelegramChatTitle { get; private set; }
+    public TelegramConnectionStatus? TelegramStatus { get; private set; }
+    public string? TelegramLastError { get; private set; }
     public string? BankAccountNo { get; private set; }
     public string? BankCode { get; private set; }
     public string? SepayAccountRef { get; private set; }
@@ -61,6 +64,47 @@ public sealed partial class Branch
         (Lat, Lng, AbandonedThresholdMinutes, TelegramChatId, BankAccountNo, BankCode, SepayAccountRef) =
             (lat, lng, abandonedThresholdMinutes, telegramChatId, bankAccountNo, bankCode, sepayAccountRef);
         return changed;
+    }
+
+    /// <summary>Liên kết group Telegram (luồng liên kết của Owner); xóa lỗi cũ.</summary>
+    public void LinkTelegram(long chatId, string? title)
+    {
+        if (chatId == 0) throw new DomainRuleException("telegramChatId", "chat_id Telegram phải khác 0.");
+        string? trimmed = title?.Trim();
+        TelegramChatId = chatId;
+        TelegramChatTitle = string.IsNullOrEmpty(trimmed) ? null : trimmed[..Math.Min(trimmed.Length, 255)];
+        TelegramStatus = TelegramConnectionStatus.Connected;
+        TelegramLastError = null;
+    }
+
+    public void UnlinkTelegram()
+    {
+        TelegramChatId = null;
+        TelegramChatTitle = null;
+        TelegramStatus = null;
+        TelegramLastError = null;
+    }
+
+    /// <summary>Đánh dấu lỗi kết nối khi cơ sở đang có group. <paramref name="error"/> phải là mô tả đã làm sạch.</summary>
+    public void MarkTelegramError(string error)
+    {
+        if (TelegramChatId is null) return;
+        TelegramStatus = TelegramConnectionStatus.Error;
+        TelegramLastError = error.Length > 300 ? error[..300] : error;
+    }
+
+    public void MarkTelegramConnected()
+    {
+        if (TelegramChatId is null) return;
+        TelegramStatus = TelegramConnectionStatus.Connected;
+        TelegramLastError = null;
+    }
+
+    /// <summary>Group nâng cấp lên supergroup: chat_id mới thay chat_id cũ.</summary>
+    public void MigrateTelegramChat(long newChatId)
+    {
+        if (newChatId == 0) throw new DomainRuleException("telegramChatId", "chat_id Telegram phải khác 0.");
+        TelegramChatId = newChatId;
     }
 
     /// <summary>Quản lý chỉ sửa bốn trường này; danh tính, vị trí, trạng thái, kênh Telegram và tài khoản nhận tiền chỉ Chủ sở hữu sửa.</summary>

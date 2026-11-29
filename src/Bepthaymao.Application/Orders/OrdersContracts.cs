@@ -9,6 +9,8 @@ public interface IOrderStore
 {
     Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
     void Add(Order order);
+    /// <summary>Ghi audit đổi trạng thái cùng transaction với lần đổi.</summary>
+    void AddStatusChange(OrderStatusChange change);
     /// <summary>Đọc ngoài filter cho luồng công khai; người gọi phải kiểm số điện thoại.</summary>
     Task LockOrderAsync(string code, CancellationToken cancellationToken);
     Task<Order?> FindByCodeAsync(string code, CancellationToken cancellationToken);

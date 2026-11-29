@@ -12,7 +12,7 @@ public sealed class DataScopeTests
     [Fact]
     public void ScopeOutsideRequestWithoutGrantIsNotSystem()
     {
-        HttpCurrentUser user = new(new HttpContextAccessor(), new SystemScopeGrant());
+        HttpCurrentUser user = new(new HttpContextAccessor(), new SystemScopeGrant(), new Bepthaymao.Infrastructure.Telegram.DelegatedCurrentUser());
 
         Assert.False(user.IsSystem);
         Assert.Null(user.OwnerId);
@@ -22,7 +22,7 @@ public sealed class DataScopeTests
     [Fact]
     public void ScopeOutsideRequestWithExplicitGrantIsSystem()
     {
-        HttpCurrentUser user = new(new HttpContextAccessor(), new SystemScopeGrant { Granted = true });
+        HttpCurrentUser user = new(new HttpContextAccessor(), new SystemScopeGrant { Granted = true }, new Bepthaymao.Infrastructure.Telegram.DelegatedCurrentUser());
 
         Assert.True(user.IsSystem);
     }
@@ -31,7 +31,7 @@ public sealed class DataScopeTests
     public void GrantNeverWidensAnHttpRequest()
     {
         HttpContextAccessor accessor = new() { HttpContext = new DefaultHttpContext() };
-        HttpCurrentUser user = new(accessor, new SystemScopeGrant { Granted = true });
+        HttpCurrentUser user = new(accessor, new SystemScopeGrant { Granted = true }, new Bepthaymao.Infrastructure.Telegram.DelegatedCurrentUser());
 
         Assert.False(user.IsSystem);
     }

@@ -64,6 +64,42 @@ public sealed class OrderStatusEndpointTests(InfrastructureFixture infrastructur
     }
 
     [Fact]
+    public async Task StatusChangeWritesAuditRowWithWebSourceAndActor()
+    {
+        Order order = await PlacePaidOrderAsync(_world.BranchA);
+        using HttpClient manager = await _world.LoginAsync("manager-a");
+
+        using HttpResponseMessage response = await manager.PostAsJsonAsync(StatusPath(order), new { to = "Accepted" }, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using IServiceScope scope = _world.OpenScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        OrderStatusChange audit = await db.OrderStatusChanges.AsNoTracking().SingleAsync(value => value.OrderId == order.Id, Token);
+        Assert.Equal(StatusChangeSource.Web, audit.Source);
+        Assert.Equal(OrderStatus.Paid, audit.From);
+        Assert.Equal(OrderStatus.Accepted, audit.To);
+        Assert.NotEqual(Guid.Empty, audit.ActorUserId);
+        Assert.Null(audit.ReasonCode);
+    }
+
+    [Fact]
+    public async Task CancelAuditKeepsReasonCodeAndText()
+    {
+        Order order = await PlacePaidOrderAsync(_world.BranchA);
+        using HttpClient manager = await _world.LoginAsync("manager-a");
+
+        using HttpResponseMessage response = await manager.PostAsJsonAsync(StatusPath(order),
+            new { to = "Cancelled", reasonCode = "OutOfStock" }, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using IServiceScope scope = _world.OpenScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        OrderStatusChange audit = await db.OrderStatusChanges.AsNoTracking().SingleAsync(value => value.OrderId == order.Id, Token);
+        Assert.Equal(OrderStatus.Cancelled, audit.To);
+        Assert.Equal(CancelReasonCode.OutOfStock, audit.ReasonCode);
+    }
+
+    [Fact]
     public async Task UnknownFieldInRequestBodyReturnsBadRequest()
     {
         Order order = await PlacePaidOrderAsync(_world.BranchA);

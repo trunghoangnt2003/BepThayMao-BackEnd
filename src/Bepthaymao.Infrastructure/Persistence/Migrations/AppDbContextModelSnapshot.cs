@@ -107,11 +107,31 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("telegram_chat_id");
 
+                    b.Property<string>("TelegramChatTitle")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("telegram_chat_title");
+
+                    b.Property<string>("TelegramLastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("telegram_last_error");
+
+                    b.Property<string>("TelegramStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("telegram_status");
+
                     b.HasKey("Id")
                         .HasName("pk_branches");
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_branches_owner_id");
+
+                    b.HasIndex("TelegramChatId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_branches_telegram_chat_id")
+                        .HasFilter("telegram_chat_id IS NOT NULL");
 
                     b.ToTable("branches", null, t =>
                         {
@@ -641,6 +661,61 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bepthaymao.Domain.Orders.OrderStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("from");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_status_changes");
+
+                    b.HasIndex("OrderId", "At")
+                        .HasDatabaseName("ix_order_status_changes_order_id_at");
+
+                    b.ToTable("order_status_changes", (string)null);
+                });
+
             modelBuilder.Entity("Bepthaymao.Domain.Owners.Owner", b =>
                 {
                     b.Property<Guid>("Id")
@@ -944,6 +1019,160 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasName("pk_shop_policies");
 
                     b.ToTable("shop_policies", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramDiscoveredChat", b =>
+                {
+                    b.Property<long>("ChatId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("chat_id");
+
+                    b.Property<string>("BotStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("bot_status");
+
+                    b.Property<DateTimeOffset>("DiscoveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("discovered_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ChatId")
+                        .HasName("pk_telegram_discovered_chats");
+
+                    b.ToTable("telegram_discovered_chats", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramLinkCode", b =>
+                {
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("CodeHash")
+                        .HasName("pk_telegram_link_codes");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_telegram_link_codes_user_id");
+
+                    b.ToTable("telegram_link_codes", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("ChatId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("chat_id");
+
+                    b.Property<DateTimeOffset?>("LastEditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_edited_at");
+
+                    b.Property<long>("MessageId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("message_id");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_telegram_messages");
+
+                    b.HasIndex("ChatId", "MessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_telegram_messages_chat_id_message_id");
+
+                    b.HasIndex("OrderId", "ChatId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_telegram_messages_order_id_chat_id");
+
+                    b.ToTable("telegram_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramUpdate", b =>
+                {
+                    b.Property<long>("UpdateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("update_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("UpdateId")
+                        .HasName("pk_telegram_updates");
+
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("ix_telegram_updates_received_at");
+
+                    b.ToTable("telegram_updates", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramUserLink", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("linked_at");
+
+                    b.Property<long>("TelegramUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("telegram_user_id");
+
+                    b.Property<string>("TelegramUsername")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("telegram_username");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_telegram_user_links");
+
+                    b.HasIndex("TelegramUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_telegram_user_links_telegram_user_id");
+
+                    b.ToTable("telegram_user_links", (string)null);
                 });
 
             modelBuilder.Entity("Bepthaymao.Infrastructure.Identity.AppUser", b =>
@@ -1374,6 +1603,16 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_order_items_orders_order_id");
                 });
 
+            modelBuilder.Entity("Bepthaymao.Domain.Orders.OrderStatusChange", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_status_changes_orders_order_id");
+                });
+
             modelBuilder.Entity("Bepthaymao.Domain.Payments.Payment", b =>
                 {
                     b.HasOne("Bepthaymao.Domain.Orders.Order", null)
@@ -1427,6 +1666,36 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_shop_policies_owners_owner_id");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramLinkCode", b =>
+                {
+                    b.HasOne("Bepthaymao.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_telegram_link_codes_users_user_id");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramMessage", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_telegram_messages_orders_order_id");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramUserLink", b =>
+                {
+                    b.HasOne("Bepthaymao.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_telegram_user_links_users_user_id");
                 });
 
             modelBuilder.Entity("Bepthaymao.Infrastructure.Identity.AppUser", b =>

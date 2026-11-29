@@ -45,6 +45,12 @@ public static class DependencyInjection
         services.AddSingleton<Messaging.RabbitBroker>();
         services.AddScoped<INotificationReader, NotificationReader>();
         services.AddScoped<NotifierConsumer>();
+        services.AddScoped<Application.Telegram.ITelegramWebhookIngest, Telegram.TelegramWebhookIngest>();
+        services.AddScoped<Telegram.TelegramLinkService>();
+        services.AddScoped<Telegram.TelegramOrderMessenger>();
+        services.AddScoped<Telegram.TelegramUpdateConsumer>();
+        services.AddScoped<Telegram.DelegatedCurrentUser>();
+        services.AddSingleton<Telegram.TelegramCallbackRateLimiter>();
         services.AddSingleton<FakeTelegramRecorder>();
         services.Configure<TelegramOptions>(configuration.GetSection("Telegram"));
         string telegramMode = configuration["Telegram:Mode"] ?? "Fake";

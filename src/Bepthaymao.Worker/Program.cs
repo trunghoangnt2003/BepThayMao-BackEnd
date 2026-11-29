@@ -1,4 +1,6 @@
+using Bepthaymao.Application;
 using Bepthaymao.Application.Abstractions.Security;
+using Bepthaymao.Infrastructure.Telegram;
 using Bepthaymao.Infrastructure;
 using Bepthaymao.Infrastructure.Observability;
 using Bepthaymao.Infrastructure.Orders;
@@ -13,7 +15,9 @@ builder.Services.AddSerilog((services, loggerConfiguration) =>
         .ReadFrom.Services(services));
 // Worker chạy trong phạm vi hệ thống tường minh và không có phiên người dùng (T-03-05).
 builder.Services.AddSingleton<IDataScope, SystemDataScope>();
-builder.Services.AddScoped<ICurrentUser, WorkerCurrentUser>();
+// Mặc định không có danh tính; consumer Telegram đặt danh tính người đã liên kết cho từng callback (ADR-0018).
+builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<DelegatedCurrentUser>());
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSingleton<OrderExpirySweeper>();
 builder.Services.AddSingleton<AbandonedOrderSweeper>();
@@ -21,5 +25,7 @@ builder.Services.AddHostedService<OrderExpiryWorker>();
 builder.Services.AddHostedService<AbandonedOrderWorker>();
 builder.Services.AddHostedService<PaymentWorker>();
 builder.Services.AddHostedService<NotifierWorker>();
+builder.Services.AddHostedService<TelegramInWorker>();
+builder.Services.AddHostedService<TelegramWebhookRegistrar>();
 using IHost host = builder.Build();
 await host.RunAsync();

@@ -2,6 +2,8 @@ using System.Text.Json;
 using Bepthaymao.Domain.Branches;
 using Bepthaymao.Domain.Events;
 using Bepthaymao.Domain.Orders;
+using Bepthaymao.Domain.Telegram;
+using Bepthaymao.Infrastructure.Telegram;
 using Bepthaymao.Infrastructure.Messaging;
 using Bepthaymao.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,7 @@ public sealed class NotifierConsumer(
     TimeProvider clock)
 {
     private static readonly JsonSerializerOptions _json = JsonSerializerOptions.Web;
+    private readonly TelegramOrderMessenger _messenger = new(db, telegramSender, clock);
 
     public Task<bool> ConsumeOneAsync(IChannel channel, CancellationToken token) =>
         QueueDeliveryHelper.ConsumeOneAsync(db, clock, channel, MessagingTopology.NotifierQueue, ProcessAsync, token);
@@ -36,6 +39,8 @@ public sealed class NotifierConsumer(
         {
             string? from = envelope.Data.TryGetProperty("from", out JsonElement fromEl) ? fromEl.GetString() : null;
             string? to = envelope.Data.TryGetProperty("to", out JsonElement toEl) ? toEl.GetString() : null;
+            if (envelope.Data.TryGetProperty("orderId", out JsonElement changedId) && changedId.TryGetGuid(out Guid changedOrderId) && changedOrderId != Guid.Empty)
+                await _messenger.RefreshAsync(changedOrderId, token);
             if (to != nameof(OrderStatus.Cancelled) || from is not (nameof(OrderStatus.Paid) or nameof(OrderStatus.Accepted)))
             {
                 await MarkInboxOnlyAsync(envelope.EventId, token);
@@ -87,7 +92,17 @@ public sealed class NotifierConsumer(
 
         try
         {
-            await telegramSender.SendHtmlAsync(chatId, html, token);
+            long? messageId = null;
+            if (envelope.Type == "order.paid")
+            {
+                bool restoredFlag = envelope.Data.TryGetProperty("restoredFromExpiry", out JsonElement rEl) && rEl.ValueKind == JsonValueKind.True;
+                bool lateFlag = envelope.Data.TryGetProperty("latePayment", out JsonElement lEl) && lEl.ValueKind == JsonValueKind.True;
+                messageId = await _messenger.SendNewOrderAsync(order, branch, chatId, restoredFlag, lateFlag, token);
+            }
+            else
+            {
+                await telegramSender.SendHtmlAsync(chatId, html, token);
+            }
             await RecordResultAsync(envelope.EventId, new Notification
             {
                 Id = Guid.CreateVersion7(),
@@ -101,7 +116,14 @@ public sealed class NotifierConsumer(
                 WaitedMinutes = waitedMinutes,
                 CreatedAt = now,
                 SentAt = clock.GetUtcNow()
-            }, extraAlert: null, token);
+            }, extraAlert: null, token, messageId is long id && id > 0 ? new TelegramMessage
+            {
+                Id = Guid.CreateVersion7(),
+                OrderId = order.Id,
+                ChatId = chatId,
+                MessageId = id,
+                SentAt = clock.GetUtcNow()
+            } : null);
         }
         catch (TelegramPermanentException ex)
         {
@@ -174,7 +196,7 @@ public sealed class NotifierConsumer(
         await tx.CommitAsync(token);
     }
 
-    private async Task RecordResultAsync(Guid eventId, Notification main, Notification? extraAlert, CancellationToken token)
+    private async Task RecordResultAsync(Guid eventId, Notification main, Notification? extraAlert, CancellationToken token, TelegramMessage? sentMessage = null)
     {
         db.ChangeTracker.Clear();
         await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx = await db.Database.BeginTransactionAsync(token);
@@ -185,6 +207,7 @@ public sealed class NotifierConsumer(
             db.InboxMessages.Add(new() { Consumer = MessagingTopology.NotifierQueue, EventId = eventId, ProcessedAt = clock.GetUtcNow() });
             db.Notifications.Add(main);
             if (extraAlert is not null) db.Notifications.Add(extraAlert);
+            if (sentMessage is not null) db.TelegramMessages.Add(sentMessage);
             await db.SaveChangesAsync(token);
         }
         await tx.CommitAsync(token);

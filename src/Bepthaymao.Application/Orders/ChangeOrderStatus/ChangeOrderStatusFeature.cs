@@ -10,7 +10,8 @@ using FluentValidation;
 
 namespace Bepthaymao.Application.Orders.ChangeOrderStatus;
 
-public sealed record ChangeOrderStatusCommand(Guid OrderId, OrderStatus To, CancelReasonCode? ReasonCode, string? Reason) : ICommand<OrderDto>;
+public sealed record ChangeOrderStatusCommand(Guid OrderId, OrderStatus To, CancelReasonCode? ReasonCode, string? Reason,
+    StatusChangeSource Source = StatusChangeSource.Web) : ICommand<OrderDto>;
 
 internal sealed class ChangeOrderStatusCommandValidator : AbstractValidator<ChangeOrderStatusCommand>
 {
@@ -64,6 +65,7 @@ internal sealed class ChangeOrderStatusCommandHandler(
             }
 
             DateTimeOffset now = clock.GetUtcNow();
+            OrderStatus from = order.Status;
             try
             {
                 switch (command.To)
@@ -92,6 +94,18 @@ internal sealed class ChangeOrderStatusCommandHandler(
                 throw new ConflictException("status", "Không chuyển được trạng thái này. Tải lại đơn để xem trạng thái mới.");
             }
 
+            store.AddStatusChange(new OrderStatusChange
+            {
+                Id = Guid.CreateVersion7(),
+                OrderId = order.Id,
+                ActorUserId = currentUser.UserId ?? throw new ForbiddenException(),
+                Source = command.Source,
+                From = from,
+                To = command.To,
+                ReasonCode = command.To == OrderStatus.Cancelled ? command.ReasonCode : null,
+                Reason = command.To == OrderStatus.Cancelled ? command.Reason?.Trim() : null,
+                At = now
+            });
             await unitOfWork.SaveChangesAsync(ct);
             updated = order;
         }, cancellationToken);

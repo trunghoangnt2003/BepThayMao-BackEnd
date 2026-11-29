@@ -9,6 +9,7 @@ using Bepthaymao.Domain.Common;
 using Bepthaymao.Domain.Menu;
 using Bepthaymao.Domain.Orders;
 using Bepthaymao.Domain.Shop;
+using Bepthaymao.Domain.Telegram;
 using Bepthaymao.Domain.Owners;
 using Bepthaymao.Infrastructure.Identity;
 using Bepthaymao.Infrastructure.Persistence.Orders;
@@ -45,6 +46,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OperationalAlert> OperationalAlerts => Set<OperationalAlert>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
+    public DbSet<TelegramUpdate> TelegramUpdates => Set<TelegramUpdate>();
+    public DbSet<TelegramDiscoveredChat> TelegramDiscoveredChats => Set<TelegramDiscoveredChat>();
+    public DbSet<TelegramUserLink> TelegramUserLinks => Set<TelegramUserLink>();
+    public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
+    public DbSet<TelegramMessage> TelegramMessages => Set<TelegramMessage>();
     public const string BranchScope = "BranchScope";
 
     // Owner là superadmin trên cơ sở của mình (spec FR-003a): thấy bản ghi của mọi cơ sở có Branch.OwnerId trùng claim,
@@ -117,6 +124,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             branch.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
             branch.Property(value => value.AbandonedThresholdMinutes).HasDefaultValue(10);
             branch.Property(value => value.TelegramChatId).HasColumnName("telegram_chat_id");
+            branch.HasIndex(value => value.TelegramChatId).IsUnique().HasFilter("telegram_chat_id IS NOT NULL");
+            branch.Property(value => value.TelegramChatTitle).HasMaxLength(255);
+            branch.Property(value => value.TelegramStatus).HasConversion<string>().HasMaxLength(16);
+            branch.Property(value => value.TelegramLastError).HasMaxLength(300);
             branch.Property(value => value.BankAccountNo).HasMaxLength(50);
             branch.Property(value => value.BankCode).HasMaxLength(20);
             branch.Property(value => value.SepayAccountRef).HasMaxLength(100);
@@ -252,6 +263,62 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             notification.HasQueryFilter(BranchScope, value => IsSystemScope
                 || (CurrentBranchId != null && value.BranchId == CurrentBranchId)
                 || (CurrentOwnerId != null && Branches.Any(branch => branch.Id == value.BranchId && branch.OwnerId == CurrentOwnerId)));
+        });
+        builder.Entity<TelegramUpdate>(update =>
+        {
+            update.ToTable("telegram_updates");
+            update.HasKey(value => value.UpdateId);
+            update.Property(value => value.UpdateId).ValueGeneratedNever();
+            update.Property(value => value.Type).HasMaxLength(32);
+            update.HasIndex(value => value.ReceivedAt);
+        });
+        builder.Entity<TelegramDiscoveredChat>(chat =>
+        {
+            chat.ToTable("telegram_discovered_chats");
+            chat.HasKey(value => value.ChatId);
+            chat.Property(value => value.ChatId).ValueGeneratedNever();
+            chat.Property(value => value.Title).HasMaxLength(255);
+            chat.Property(value => value.BotStatus).HasMaxLength(32);
+        });
+        builder.Entity<TelegramUserLink>(link =>
+        {
+            link.ToTable("telegram_user_links");
+            link.HasKey(value => value.UserId);
+            link.Property(value => value.UserId).ValueGeneratedNever();
+            link.Property(value => value.TelegramUserId).ValueGeneratedNever();
+            link.Property(value => value.TelegramUsername).HasMaxLength(64);
+            link.HasIndex(value => value.TelegramUserId).IsUnique();
+            link.HasOne<AppUser>().WithMany().HasForeignKey(value => value.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<TelegramLinkCode>(code =>
+        {
+            code.ToTable("telegram_link_codes");
+            code.HasKey(value => value.CodeHash);
+            code.Property(value => value.CodeHash).HasMaxLength(64);
+            code.HasIndex(value => value.UserId);
+            code.HasOne<AppUser>().WithMany().HasForeignKey(value => value.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<TelegramMessage>(message =>
+        {
+            message.ToTable("telegram_messages");
+            message.HasKey(value => value.Id);
+            message.Property(value => value.Id).ValueGeneratedNever();
+            message.HasIndex(value => new { value.ChatId, value.MessageId }).IsUnique();
+            message.HasIndex(value => new { value.OrderId, value.ChatId }).IsUnique();
+            message.HasOne<Order>().WithMany().HasForeignKey(value => value.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<OrderStatusChange>(change =>
+        {
+            change.ToTable("order_status_changes");
+            change.HasKey(value => value.Id);
+            change.Property(value => value.Id).ValueGeneratedNever();
+            change.Property(value => value.Source).HasConversion<string>().HasMaxLength(16);
+            change.Property(value => value.From).HasConversion<string>().HasMaxLength(20);
+            change.Property(value => value.To).HasConversion<string>().HasMaxLength(20);
+            change.Property(value => value.ReasonCode).HasConversion<string>().HasMaxLength(32);
+            change.Property(value => value.Reason).HasMaxLength(Order.CancelReasonMaxLength);
+            change.HasIndex(value => new { value.OrderId, value.At });
+            change.HasOne<Order>().WithMany().HasForeignKey(value => value.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<OrderItem>(item =>
         {

@@ -22,6 +22,7 @@ namespace Bepthaymao.Integration.Tests.Payments;
 internal sealed class PaymentWorld : IAsyncDisposable
 {
     public const string Key = "test-only-sepay-webhook-secret-1234";
+    public const string TelegramSecret = "test-only-telegram-webhook-secret-1234";
     public const string Password = "test-payment-password-123";
     public const string BankCode = "970415";
     public const string Phone = "0900000001";
@@ -52,7 +53,8 @@ internal sealed class PaymentWorld : IAsyncDisposable
         {
             ["ConnectionStrings:Default"] = await infrastructure.CreateDatabaseAsync(),
             ["ConnectionStrings:RabbitMq"] = infrastructure.RabbitConnectionString,
-            ["SePay:WebhookKey"] = Key
+            ["SePay:WebhookKey"] = Key,
+            ["Telegram:WebhookSecret"] = TelegramSecret
         }, world.Clock);
         using IServiceScope scope = world.Factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

@@ -1,6 +1,7 @@
 using Bepthaymao.Api.Endpoints.Orders;
 using Bepthaymao.Api.Endpoints.Notifications;
 using Bepthaymao.Api.Endpoints.Payments;
+using Bepthaymao.Api.Endpoints.Telegram;
 using Bepthaymao.Api.Endpoints.Menu;
 using Bepthaymao.Application;
 using Bepthaymao.Api.Health;
@@ -44,7 +45,7 @@ app.UseDeclaredBodyLimit();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-app.NewVersionedApi("Bepthaymao").MapGroup("/api/v{version:apiVersion}").HasApiVersion(1.0).MapPublicBranchesEndpoints().MapAuthEndpoints().MapOwnerBranchesEndpoints().MapManagerBranchSettingsEndpoints().MapMenuEndpoints().MapOrderEndpoints().MapPaymentEndpoints().MapNotificationEndpoints();
+app.NewVersionedApi("Bepthaymao").MapGroup("/api/v{version:apiVersion}").HasApiVersion(1.0).MapPublicBranchesEndpoints().MapAuthEndpoints().MapOwnerBranchesEndpoints().MapManagerBranchSettingsEndpoints().MapMenuEndpoints().MapOrderEndpoints().MapPaymentEndpoints().MapNotificationEndpoints().MapTelegramWebhookEndpoints();
 app.MapHub<StaffHub>("/api/hubs/staff").RequireRateLimiting(RateLimitPolicies.Public);
 app.MapHub<OrderHub>("/api/hubs/order").RequireRateLimiting(RateLimitPolicies.Public);
 app.MapOpenApi().WithDocumentPerVersion().AllowAnonymous();

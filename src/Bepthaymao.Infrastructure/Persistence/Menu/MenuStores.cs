@@ -79,6 +79,8 @@ internal sealed class OrderStore(AppDbContext context) : IOrderStore
 
     public void Add(Order order) => context.Orders.Add(order);
 
+    public void AddStatusChange(OrderStatusChange change) => context.OrderStatusChanges.Add(change);
+
     public Task<Order?> FindByCodeAsync(string code, CancellationToken cancellationToken) =>
         context.Orders.IgnoreQueryFilters([AppDbContext.BranchScope]).Include(order => order.Items)
             .FirstOrDefaultAsync(order => order.Code == code, cancellationToken);

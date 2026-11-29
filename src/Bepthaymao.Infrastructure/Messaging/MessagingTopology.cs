@@ -13,6 +13,7 @@ public static class MessagingTopology
     public const string InAppQueue = "inapp.q";
     public const string NotifierQueue = "notifier.q";
     public const string RealtimeQueue = "realtime.q";
+    public const string TelegramInQueue = "telegram-in.q";
     public const int MaxRetries = 5;
 
     private static readonly string[] _publicOrderEvents = ["order.created", "order.paid", "order.status_changed", "order.expired"];
@@ -23,6 +24,7 @@ public static class MessagingTopology
         [InAppQueue] = ["payment.late", "payment.overpaid", "order.abandoned"],
         [NotifierQueue] = ["order.paid", "order.status_changed", "order.abandoned"],
         [RealtimeQueue] = ["order.created", "order.paid", "order.status_changed", "order.expired", "order.abandoned", "payment.overpaid"],
+        [TelegramInQueue] = ["telegram.update_received"],
         ["webhook-out.q"] = _publicOrderEvents,
         ["report.q"] = ["report.export_requested"],
     };

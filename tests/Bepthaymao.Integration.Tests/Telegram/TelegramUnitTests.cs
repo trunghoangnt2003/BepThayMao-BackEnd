@@ -1,0 +1,152 @@
+using System.Text.Json;
+using Bepthaymao.Domain.Orders;
+using Bepthaymao.Infrastructure.Notifications;
+using Bepthaymao.Infrastructure.Telegram;
+
+namespace Bepthaymao.Integration.Tests.Telegram;
+
+public sealed class TelegramUnitTests
+{
+    private static readonly Guid _orderId = Guid.Parse("0192b5a0-7c3e-7d11-9a55-3c1f2e4d6b88");
+
+    [Theory]
+    [InlineData(TelegramOrderAction.Accept, null)]
+    [InlineData(TelegramOrderAction.CancelMenu, null)]
+    [InlineData(TelegramOrderAction.Back, null)]
+    [InlineData(TelegramOrderAction.Cancel, 0)]
+    [InlineData(TelegramOrderAction.Cancel, 3)]
+    public void CallbackDataRoundTripsAndFitsTelegramLimit(TelegramOrderAction action, int? reason)
+    {
+        string data = TelegramCallbackData.Encode(action, _orderId, reason);
+
+        Assert.True(data.Length <= 64);
+        TelegramCallback? decoded = TelegramCallbackData.Decode(data);
+        Assert.Equal(new TelegramCallback(action, _orderId, reason), decoded);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("a:short")]
+    [InlineData("z:AAAAAAAAAAAAAAAAAAAAAA")]
+    [InlineData("a:AAAAAAAAAAAAAAAAAAAAAA")] // Guid.Empty
+    [InlineData("a:!!!!!!!!!!!!!!!!!!!!!!")]
+    public void MalformedCallbackDataIsRejected(string? data) => Assert.Null(TelegramCallbackData.Decode(data));
+
+    [Fact]
+    public void CancelCallbackRejectsOtherReasonAndOutOfRangeCodes()
+    {
+        string valid = TelegramCallbackData.Encode(TelegramOrderAction.Cancel, _orderId, 1);
+
+        Assert.Null(TelegramCallbackData.Decode(valid[..^1] + "4"));
+        Assert.Null(TelegramCallbackData.Decode(valid[..^1] + "-"));
+        Assert.Throws<ArgumentException>(() => TelegramCallbackData.Encode(TelegramOrderAction.Cancel, _orderId, 4));
+        Assert.Throws<ArgumentException>(() => TelegramCallbackData.Encode(TelegramOrderAction.Cancel, _orderId, null));
+    }
+
+    [Fact]
+    public void KeyboardFollowsOrderStatus()
+    {
+        TelegramKeyboard paid = TelegramOrderPresenter.KeyboardFor(OrderStatus.Paid, _orderId)!;
+        TelegramKeyboard accepted = TelegramOrderPresenter.KeyboardFor(OrderStatus.Accepted, _orderId)!;
+
+        Assert.Equal(["Nhận đơn", "Hủy"], paid.Rows[0].Select(button => button.Text));
+        Assert.Equal(["Hủy"], accepted.Rows[0].Select(button => button.Text));
+        foreach (OrderStatus status in new[] { OrderStatus.Preparing, OrderStatus.Delivering, OrderStatus.Completed, OrderStatus.Cancelled })
+            Assert.Null(TelegramOrderPresenter.KeyboardFor(status, _orderId));
+    }
+
+    [Fact]
+    public void CancelMenuHasFourReasonsBackAndOptionalWebLink()
+    {
+        TelegramKeyboard withUrl = TelegramOrderPresenter.CancelReasonsKeyboard(_orderId, "https://admin.example/orders");
+        TelegramKeyboard withoutUrl = TelegramOrderPresenter.CancelReasonsKeyboard(_orderId, null);
+
+        Assert.Equal(6, withUrl.Rows.Count);
+        Assert.Equal("https://admin.example/orders", withUrl.Rows[4][0].Url);
+        Assert.Null(withUrl.Rows[4][0].CallbackData);
+        Assert.Equal(5, withoutUrl.Rows.Count);
+        Assert.Equal(TelegramOrderAction.Back, TelegramCallbackData.Decode(withoutUrl.Rows[^1][0].CallbackData)!.Action);
+    }
+
+    private static TelegramInbound? Parse(string json)
+    {
+        using JsonDocument doc = JsonDocument.Parse(json);
+        return TelegramUpdateParser.Parse(doc.RootElement);
+    }
+
+    [Fact]
+    public void ParsesCallbackQuery()
+    {
+        TelegramInbound? inbound = Parse("""
+            {"update_id":10,"callback_query":{"id":"cb1","from":{"id":111,"username":"minh"},
+             "message":{"message_id":55,"chat":{"id":-1001,"type":"supergroup"}},"data":"a:xyz"}}
+            """);
+
+        Assert.Equal(new TelegramInbound(10, TelegramInboundKind.CallbackQuery, -1001, null, 111, "minh", 55, "cb1", "a:xyz"), inbound);
+    }
+
+    [Theory]
+    [InlineData("/start abcDEF123_-abcDEF123_-", "abcDEF123_-abcDEF123_-")]
+    [InlineData("abcDEF123_-abcDEF123_-", "abcDEF123_-abcDEF123_-")]
+    [InlineData("/start@bepbot abcDEF123_-abcDEF123_-", "abcDEF123_-abcDEF123_-")]
+    public void ParsesPrivateMessageAsLinkAttempt(string text, string expectedCandidate)
+    {
+        TelegramInbound? inbound = Parse(
+            "{\"update_id\":11,\"message\":{\"message_id\":7,\"from\":{\"id\":222},\"chat\":{\"id\":222,\"type\":\"private\"},\"text\":\"" + text + "\"}}");
+
+        Assert.NotNull(inbound);
+        Assert.Equal(TelegramInboundKind.LinkAttempt, inbound.Kind);
+        Assert.Equal(expectedCandidate, inbound.LinkCandidate);
+        Assert.Equal(222, inbound.FromId);
+    }
+
+    [Fact]
+    public void IgnoresGroupChatterButKeepsMigration()
+    {
+        Assert.Null(Parse("""{"update_id":12,"message":{"message_id":1,"from":{"id":1},"chat":{"id":-5,"type":"group"},"text":"abcDEF123_-abcDEF123_-"}}"""));
+
+        TelegramInbound? migrated = Parse("""{"update_id":13,"message":{"message_id":2,"chat":{"id":-5,"type":"group"},"migrate_to_chat_id":-100500}}""");
+        Assert.Equal(TelegramInboundKind.GroupMigrated, migrated!.Kind);
+        Assert.Equal(-5, migrated.ChatId);
+        Assert.Equal(-100500, migrated.MigrateToChatId);
+    }
+
+    [Fact]
+    public void ParsesBotMembershipForGroupsOnly()
+    {
+        TelegramInbound? added = Parse("""
+            {"update_id":14,"my_chat_member":{"chat":{"id":-77,"type":"group","title":"Bếp A"},"new_chat_member":{"status":"member"}}}
+            """);
+        Assert.Equal(new TelegramInbound(14, TelegramInboundKind.BotMembership, -77, "Bếp A", BotStatus: "member"), added);
+
+        Assert.Null(Parse("""{"update_id":15,"my_chat_member":{"chat":{"id":9,"type":"private"},"new_chat_member":{"status":"kicked"}}}"""));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"update_id":"x"}""")]
+    [InlineData("""{"update_id":1,"edited_message":{}}""")]
+    [InlineData("""{"update_id":1,"callback_query":{"id":"c"}}""")]
+    public void UnsupportedOrIncompleteUpdatesAreIgnored(string json) => Assert.Null(Parse(json));
+
+    [Fact]
+    public void LinkCodeHashIsStableHexSha256()
+    {
+        string hash = TelegramLinkService.HashCode("abc");
+
+        Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hash);
+    }
+
+    [Fact]
+    public void RateLimiterAllowsTenPerWindowPerUser()
+    {
+        TelegramCallbackRateLimiter limiter = new();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        for (int i = 0; i < TelegramCallbackRateLimiter.Limit; i++) Assert.True(limiter.TryAcquire(1, now));
+        Assert.False(limiter.TryAcquire(1, now));
+        Assert.True(limiter.TryAcquire(2, now));
+        Assert.True(limiter.TryAcquire(1, now + TelegramCallbackRateLimiter.Window));
+    }
+}
