@@ -30,7 +30,9 @@ jobs:
       - run: npm run secrets:scan
       - run: npm run k3s:validate
       - run: npm run drill
-      - run: npm run docker:build
+      - name: Docker build (main builds in publish)
+        if: github.ref != 'refs/heads/main'
+        run: npm run docker:build
   publish:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
