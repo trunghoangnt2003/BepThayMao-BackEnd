@@ -31,3 +31,61 @@ jobs:
       - run: npm run k3s:validate
       - run: npm run drill
       - run: npm run docker:build
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      registry: ${{ steps.meta.outputs.registry }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - id: meta
+        run: echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Build and push images
+        env:
+          REGISTRY: ${{ steps.meta.outputs.registry }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for target in api worker; do
+            docker build --target "$target" -t "$REGISTRY/bepthaymao-$target:$GITHUB_SHA" .
+            docker push "$REGISTRY/bepthaymao-$target:$GITHUB_SHA"
+          done
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    concurrency:
+      group: production-backend
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy with Docker Compose
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          REGISTRY: ${{ needs.publish.outputs.registry }}
+        run: |
+          target="$VPS_USER@$VPS_HOST"
+          key=(-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes)
+          dir="/opt/bepthaymao/releases/$GITHUB_SHA"
+          ssh "${key[@]}" -p "$VPS_PORT" "$target" "rm -rf '$dir' && mkdir -p '$dir'"
+          scp "${key[@]}" -P "$VPS_PORT" -r deploy/prod/. "$target:$dir/"
+          ssh "${key[@]}" -p "$VPS_PORT" "$target" \
+            "bash '$dir/deploy.sh' backend '$REGISTRY' '$GITHUB_SHA' && ls -dt /opt/bepthaymao/releases/*/ | tail -n +6 | xargs -r rm -rf"

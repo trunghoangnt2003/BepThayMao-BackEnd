@@ -1,0 +1,70 @@
+# Routing production: cùng route và middleware với deploy/traefik/dynamic.yml (dev), khác entrypoint và địa chỉ service.
+http:
+  routers:
+    maps:
+      entryPoints: [websecure]
+      rule: PathPrefix(`/maps/`)
+      priority: 110
+      middlewares: [secure-headers, rate-global]
+      service: api
+    api:
+      entryPoints: [websecure]
+      rule: PathPrefix(`/api`)
+      priority: 100
+      middlewares: [secure-headers, body-limit, rate-global]
+      service: api
+    api-dish-images:
+      entryPoints: [websecure]
+      rule: Path(`/api/v1/owner/dish-images`)
+      priority: 120
+      middlewares: [secure-headers, body-limit-upload, rate-global]
+      service: api
+    media:
+      entryPoints: [websecure]
+      rule: PathPrefix(`/media/mon/`)
+      priority: 110
+      middlewares: [secure-headers, rate-global]
+      service: api
+    admin:
+      entryPoints: [websecure]
+      rule: PathPrefix(`/admin`)
+      priority: 50
+      middlewares: [secure-headers, rate-global, compress-assets]
+      service: admin
+    customer:
+      entryPoints: [websecure]
+      rule: PathPrefix(`/`)
+      priority: 1
+      middlewares: [secure-headers, rate-global, compress-assets]
+      service: customer
+  middlewares:
+    compress-assets:
+      compress:
+        includedContentTypes: [text/javascript, application/javascript, text/css, image/svg+xml]
+    body-limit:
+      buffering:
+        maxRequestBodyBytes: 1048576
+    body-limit-upload:
+      buffering:
+        maxRequestBodyBytes: 3145728
+    rate-global:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 100
+    secure-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        stsSeconds: 31536000
+  services:
+    api:
+      loadBalancer:
+        servers: [{ url: http://api:8080 }]
+    admin:
+      loadBalancer:
+        servers: [{ url: http://admin:8080 }]
+    customer:
+      loadBalancer:
+        servers: [{ url: http://customer:4000 }]

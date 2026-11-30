@@ -1,0 +1,181 @@
+# Production trên một VPS nhỏ (ADR-0020). Chạy trong /opt/bepthaymao, do deploy.sh gọi:
+#   docker compose --env-file .env --env-file images.env -f compose.yml ...
+# .env (quyền 600, không vào Git) giữ mật khẩu và cấu hình; images.env do deploy.sh ghi.
+name: bepthaymao
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  logging: *logging
+  restart: unless-stopped
+
+x-dotnet-env: &dotnet-env
+  ASPNETCORE_ENVIRONMENT: Production
+  DOTNET_gcServer: "0" # GC workstation: bớt RAM đáng kể trên máy 1.5 GB
+  ConnectionStrings__Default: Host=postgres;Database=${POSTGRES_DB:?};Username=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?};Maximum Pool Size=10
+  ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@rabbitmq:5672/
+  SePay__Mode: ${SEPAY_MODE:-Fake}
+  Telegram__Mode: ${TELEGRAM_MODE:-Fake}
+  Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:?}
+  Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
+
+x-api-env: &api-env
+  <<: *dotnet-env
+  ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:?}
+  ReverseProxy__KnownNetworks__0: 172.30.0.0/24
+  AllowedHosts: ${PUBLIC_HOST:?};api
+  Auth__RefreshCookie__Secure: "true"
+  Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+  SePay__WebhookKey: ${SEPAY_WEBHOOK_KEY:?}
+  DishImages__StoragePath: /var/lib/bepthaymao/media/mon
+  Maps__RootPath: /var/lib/bepthaymao/maps
+
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    command: [postgres, -c, shared_buffers=64MB, -c, max_connections=40, -c, work_mem=2MB, -c, maintenance_work_mem=32MB]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    mem_limit: 256m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.10.3-alpine
+    # Chỉ là cache, backplane SignalR và bộ đếm rate-limit: không lưu xuống đĩa.
+    command: [redis-server, --requirepass, "${REDIS_PASSWORD:?}", --maxmemory, 48mb, --maxmemory-policy, allkeys-lru, --save, "", --appendonly, "no"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    user: "999"
+    mem_limit: 64m
+    <<: *hardened
+
+  rabbitmq:
+    # Bản không có management UI để tiết kiệm RAM.
+    image: rabbitmq:4.4-alpine
+    hostname: rabbitmq # dữ liệu RabbitMQ gắn với tên node, phải cố định
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 1:1 +A 2"
+    volumes: [rabbitmq:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    mem_limit: 320m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    restart: unless-stopped
+
+  migrate:
+    image: ${API_IMAGE:?}
+    profiles: [tools] # chỉ chạy bằng `docker compose run --rm migrate`
+    command: [db, migrate]
+    environment: *api-env
+    mem_limit: 320m
+    <<: *hardened
+    restart: "no"
+
+  api:
+    image: ${API_IMAGE:?}
+    environment: *api-env
+    volumes:
+      - /opt/bepthaymao/media:/var/lib/bepthaymao/media
+      - /opt/bepthaymao/maps:/var/lib/bepthaymao/maps:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    mem_limit: 320m
+    <<: *hardened
+
+  worker:
+    image: ${WORKER_IMAGE:?}
+    environment:
+      <<: *dotnet-env
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-} # ADR-0014: token chỉ cấp cho Worker
+      Telegram__WebhookUrl: https://${PUBLIC_HOST:?}/api/v1/webhooks/telegram
+      Telegram__AdminBaseUrl: https://${PUBLIC_HOST:?}/admin/
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    mem_limit: 256m
+    <<: *hardened
+
+  customer:
+    image: ${CUSTOMER_IMAGE:?}
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      NG_ALLOWED_HOSTS: ${PUBLIC_HOST:?}
+      SITE_URL: https://${PUBLIC_HOST:?}
+      NODE_OPTIONS: --max-old-space-size=128
+    mem_limit: 192m
+    <<: *hardened
+
+  admin:
+    image: ${ADMIN_IMAGE:?}
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    mem_limit: 32m
+    <<: *hardened
+
+  traefik:
+    image: traefik:v3.7.17
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --entrypoints.websecure.http.tls.domains[0].main=${PUBLIC_HOST:?}
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --api.dashboard=false
+      - --ping=true
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./traefik:/etc/traefik/dynamic:ro
+      - letsencrypt:/letsencrypt
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    mem_limit: 96m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }] # khớp ReverseProxy__KnownNetworks__0
+
+volumes:
+  pgdata:
+  rabbitmq:
+  letsencrypt:
