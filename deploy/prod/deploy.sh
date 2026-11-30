@@ -30,22 +30,30 @@ case $PART in
     # Lần đầu chưa có frontend: dùng tag latest mà workflow frontend đã đẩy.
     grep -q '^CUSTOMER_IMAGE=' images.env.next || set_image CUSTOMER_IMAGE "$REGISTRY/bepthaymao-customer:latest"
     grep -q '^ADMIN_IMAGE=' images.env.next || set_image ADMIN_IMAGE "$REGISTRY/bepthaymao-admin:latest"
-    apps="api worker" ;;
+    apps="api worker"
+    pulls="api worker migrate"
+    checks='wget -qO- http://api:8080/health/ready' ;;
   frontend)
     set_image CUSTOMER_IMAGE "$REGISTRY/bepthaymao-customer:$SHA"
     set_image ADMIN_IMAGE "$REGISTRY/bepthaymao-admin:$SHA"
-    apps="customer admin" ;;
+    apps="customer admin"
+    pulls="customer admin"
+    checks='wget -qO- http://customer:4000/healthz && wget -qO- http://admin:8080/healthz' ;;
   *) echo "Tham số đầu phải là backend hoặc frontend." >&2; exit 2 ;;
 esac
 
 dc() { local images=$1; shift; docker compose --env-file .env --env-file "$images" -f compose.yml "$@"; }
 
+# Mỗi repo chỉ kéo và khởi động phần của mình cùng hạ tầng: backend không phụ thuộc image frontend và ngược lại.
+infra="postgres redis rabbitmq traefik minio"
+
 # Pull có thể treo vô hạn khi mạng VPS → registry chập chờn: giới hạn mỗi lần 3 phút, thử 3 lần.
-# Pull mọi service (cả hạ tầng, minio) để `up` phía sau không tự pull mà không có giới hạn.
+# Pull đủ service sẽ chạy (hạ tầng + phần đang deploy) để `up` phía sau không tự pull mà không có giới hạn.
 pulled=false
 for attempt in 1 2 3; do
   # timeout không gọi được hàm shell dc, nên viết đủ lệnh.
-  if timeout 180 docker compose --env-file .env --env-file images.env.next -f compose.yml pull --quiet; then
+  # shellcheck disable=SC2086
+  if timeout 180 docker compose --env-file .env --env-file images.env.next -f compose.yml pull --quiet $infra $pulls; then
     pulled=true; break
   fi
   echo "Pull lần $attempt lỗi hoặc quá 3 phút, thử lại." >&2
@@ -53,20 +61,22 @@ for attempt in 1 2 3; do
 done
 $pulled || { echo "Không pull được image sau 3 lần: kiểm tra mạng VPS tới registry." >&2; exit 1; }
 dc images.env.next up -d --wait postgres redis rabbitmq traefik
+# shellcheck disable=SC2086
+dc images.env.next up -d $infra
 
 if [ "$PART" = backend ]; then
   # Chỉ lùi image khi lỗi, không lùi migration (có thể mất dữ liệu).
   dc images.env.next run --rm migrate || { echo "Migration lỗi, không rollout." >&2; exit 1; }
 fi
 
-dc images.env.next up -d --remove-orphans
+# shellcheck disable=SC2086
+dc images.env.next up -d --no-deps $apps
 
 # Image .NET chiseled không có shell/curl: kiểm sức khỏe từ container traefik (alpine, có wget).
 ready() {
   for _ in $(seq 1 30); do
-    if dc images.env.next exec -T traefik sh -c \
-      'wget -qO- http://api:8080/health/ready && wget -qO- http://customer:4000/healthz && wget -qO- http://admin:8080/healthz' >/dev/null 2>&1 \
-      && [ "$(docker inspect -f '{{.State.Running}}' "$(dc images.env.next ps -q worker)")" = true ]; then
+    if dc images.env.next exec -T traefik sh -c "$checks" >/dev/null 2>&1 \
+      && { [ "$PART" != backend ] || [ "$(docker inspect -f '{{.State.Running}}' "$(dc images.env.next ps -q worker)")" = true ]; }; then
       return 0
     fi
     sleep 5
@@ -83,7 +93,8 @@ else
   # shellcheck disable=SC2086
   dc images.env.next logs --tail=80 $apps >&2 || true
   if [ -s images.env ]; then
-    dc images.env up -d --remove-orphans
+    # shellcheck disable=SC2086
+    dc images.env up -d --no-deps $apps
     echo "Đã quay lại image trước." >&2
   fi
   exit 1
