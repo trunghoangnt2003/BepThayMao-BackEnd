@@ -12,18 +12,19 @@ http:
       priority: 100
       middlewares: [secure-headers, body-limit, rate-global]
       service: api
-    api-dish-images:
-      entryPoints: [web]
-      rule: Path(`/api/v1/owner/dish-images`)
-      priority: 120
-      middlewares: [secure-headers, body-limit-upload, rate-global]
-      service: api
+    # ADR-0022: ảnh và upload tạm đi thẳng vào MinIO (path-style, giữ Host).
     media:
       entryPoints: [web]
-      rule: PathPrefix(`/media/mon/`)
+      rule: PathPrefix(`/media/`)
       priority: 110
       middlewares: [secure-headers, rate-global]
-      service: api
+      service: minio
+    staging:
+      entryPoints: [web]
+      rule: PathPrefix(`/staging/`) || Path(`/staging`)
+      priority: 110
+      middlewares: [secure-headers, body-limit-upload, rate-global]
+      service: minio
     admin:
       entryPoints: [web]
       rule: PathPrefix(`/admin`)
@@ -57,6 +58,9 @@ http:
         frameDeny: true
         referrerPolicy: strict-origin-when-cross-origin
   services:
+    minio:
+      loadBalancer:
+        servers: [{ url: http://minio:9000 }]
     api:
       loadBalancer:
         servers: [{url: http://host.docker.internal:5080}]

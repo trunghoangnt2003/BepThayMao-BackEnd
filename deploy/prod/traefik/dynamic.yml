@@ -13,18 +13,19 @@ http:
       priority: 100
       middlewares: [secure-headers, body-limit, rate-global]
       service: api
-    api-dish-images:
-      entryPoints: [websecure]
-      rule: Path(`/api/v1/owner/dish-images`)
-      priority: 120
-      middlewares: [secure-headers, body-limit-upload, rate-global]
-      service: api
+    # ADR-0022: path-style S3, không cắt prefix và giữ Host để chữ ký SigV4 của presigned URL khớp.
     media:
       entryPoints: [websecure]
-      rule: PathPrefix(`/media/mon/`)
+      rule: PathPrefix(`/media/`)
       priority: 110
       middlewares: [secure-headers, rate-global]
-      service: api
+      service: minio
+    staging:
+      entryPoints: [websecure]
+      rule: PathPrefix(`/staging/`) || Path(`/staging`)
+      priority: 110
+      middlewares: [secure-headers, body-limit-upload, rate-global]
+      service: minio
     admin:
       entryPoints: [websecure]
       rule: PathPrefix(`/admin`)
@@ -68,3 +69,6 @@ http:
     customer:
       loadBalancer:
         servers: [{ url: http://customer:4000 }]
+    minio:
+      loadBalancer:
+        servers: [{ url: http://minio:9000 }]
