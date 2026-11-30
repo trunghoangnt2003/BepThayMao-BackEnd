@@ -10,7 +10,7 @@ namespace Bepthaymao.Integration.Tests.Auth;
 /// <summary>Vai trò tuỳ chỉnh: đăng nhập được, quyền và phạm vi cơ sở do server quyết, thu hồi có hiệu lực ngay.</summary>
 public sealed class StaffAccessTests(InfrastructureFixture infrastructure) : IClassFixture<InfrastructureFixture>
 {
-    private const string StaffPassword = "mat-khau-thu-ngan-12";
+    private const string _staffPassword = "mat-khau-thu-ngan-12";
     private static readonly string[] _cashier = ["orders.read"];
 
     [Fact]
@@ -26,7 +26,7 @@ public sealed class StaffAccessTests(InfrastructureFixture infrastructure) : ICl
         {
             identifier = "thu-ngan-a1",
             displayName = "Lan",
-            password = StaffPassword,
+            password = _staffPassword,
             roleId,
             branchIds = new[] { world.BranchA1 },
         }, token), HttpStatusCode.Created);
@@ -70,7 +70,7 @@ public sealed class StaffAccessTests(InfrastructureFixture infrastructure) : ICl
     private static async Task LoginAsync(HttpClient client, string identifier)
     {
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/v1/auth/login",
-            new { identifier, password = StaffPassword }, TestContext.Current.CancellationToken);
+            new { identifier, password = _staffPassword }, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
         using JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", json.RootElement.GetProperty("accessToken").GetString());
