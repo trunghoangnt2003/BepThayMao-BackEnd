@@ -8,7 +8,8 @@ cd "$ROOT"
 
 # Deploy backend và frontend có thể chạy cùng lúc (concurrency GitHub tách theo repo): khóa để chạy lần lượt.
 exec 9>"$ROOT/.deploy.lock"
-flock -w 900 9
+# Ngân sách: khóa 300s + pull ≤ 3×180s + migrate/up + ready 150s < timeout 1500s ở workflow, để không bị giết giữa migration.
+flock -w 300 9
 
 [ -f .env ] || { echo "Thiếu $ROOT/.env" >&2; exit 1; }
 if [ "$PART" = backend ] && [ "$SRC" != "$ROOT" ]; then
@@ -39,8 +40,18 @@ esac
 
 dc() { local images=$1; shift; docker compose --env-file .env --env-file "$images" -f compose.yml "$@"; }
 
-# shellcheck disable=SC2086 # $apps là danh sách service, cố ý tách từ
-dc images.env.next pull $apps
+# Pull có thể treo vô hạn khi mạng VPS → registry chập chờn: giới hạn mỗi lần 3 phút, thử 3 lần.
+# Pull mọi service (cả hạ tầng, minio) để `up` phía sau không tự pull mà không có giới hạn.
+pulled=false
+for attempt in 1 2 3; do
+  # timeout không gọi được hàm shell dc, nên viết đủ lệnh.
+  if timeout 180 docker compose --env-file .env --env-file images.env.next -f compose.yml pull --quiet; then
+    pulled=true; break
+  fi
+  echo "Pull lần $attempt lỗi hoặc quá 3 phút, thử lại." >&2
+  sleep 10
+done
+$pulled || { echo "Không pull được image sau 3 lần: kiểm tra mạng VPS tới registry." >&2; exit 1; }
 dc images.env.next up -d --wait postgres redis rabbitmq traefik
 
 if [ "$PART" = backend ]; then

@@ -72,10 +72,11 @@ jobs:
           VPS_PORT: ${{ vars.VPS_PORT || '2222' }}
           REGISTRY: ${{ needs.publish.outputs.registry }}
         run: |
+          # timeout: job bị hủy thì ssh không giết tiến trình phía VPS; nó sẽ giữ khóa deploy mãi.
           target="$VPS_USER@$VPS_HOST"
-          key=(-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes)
+          key=(-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
           dir="/opt/bepthaymao/releases/$GITHUB_SHA"
           ssh "${key[@]}" -p "$VPS_PORT" "$target" "rm -rf '$dir' && mkdir -p '$dir'"
           scp "${key[@]}" -P "$VPS_PORT" -r deploy/prod/. "$target:$dir/"
           ssh "${key[@]}" -p "$VPS_PORT" "$target" \
-            "bash '$dir/deploy.sh' backend '$REGISTRY' '$GITHUB_SHA' && ls -dt /opt/bepthaymao/releases/*/ | tail -n +6 | xargs -r rm -rf"
+            "timeout 1500 bash '$dir/deploy.sh' backend '$REGISTRY' '$GITHUB_SHA' && ls -dt /opt/bepthaymao/releases/*/ | tail -n +6 | xargs -r rm -rf"
