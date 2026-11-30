@@ -65,6 +65,11 @@ public static class DependencyInjection
         services.AddSingleton<IDishImageProcessor, SkiaDishImageProcessor>();
         services.AddSingleton<IDishImageStorage, FileSystemDishImageStorage>();
         services.AddSingleton(_ => ResolveDishImageStorage(configuration));
+        S3MediaOptions media = configuration.GetSection("Media:S3").Get<S3MediaOptions>() ?? new();
+        services.AddSingleton(media);
+        services.AddSingleton<S3MediaStorage>();
+        services.AddSingleton<Application.Media.IMediaStorage>(provider => provider.GetRequiredService<S3MediaStorage>());
+        services.AddSingleton<IMediaBootstrap>(provider => provider.GetRequiredService<S3MediaStorage>());
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddSingleton(TimeProvider.System);
         services.AddIdentityCore<AppUser>(options =>
