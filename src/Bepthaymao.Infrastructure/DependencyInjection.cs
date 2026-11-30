@@ -63,8 +63,6 @@ public static class DependencyInjection
         services.AddScoped<IPaymentOperations, PaymentProcessor>();
         services.AddSingleton<IPaymentQrService, VietQrService>();
         services.AddSingleton<IDishImageProcessor, SkiaDishImageProcessor>();
-        services.AddSingleton<IDishImageStorage, FileSystemDishImageStorage>();
-        services.AddSingleton(_ => ResolveDishImageStorage(configuration));
         S3MediaOptions media = configuration.GetSection("Media:S3").Get<S3MediaOptions>() ?? new();
         services.AddSingleton(media);
         services.AddSingleton<S3MediaStorage>();
@@ -91,14 +89,5 @@ public static class DependencyInjection
         services.AddScoped<Seeding.AccountSeeder>();
         services.AddScoped<Seeding.MenuSampleSeeder>();
         return services;
-    }
-
-    /// <summary>Thiếu <c>DishImages:StoragePath</c> thì ném khi host khởi động (Api resolve lúc map static files); đường dẫn tương đối tính từ content root (khóa host "contentRoot").</summary>
-    private static DishImageStorageOptions ResolveDishImageStorage(IConfiguration configuration)
-    {
-        string? path = configuration["DishImages:StoragePath"];
-        if (string.IsNullOrWhiteSpace(path))
-            throw new InvalidOperationException("Thiếu cấu hình DishImages:StoragePath (thư mục lưu ảnh món).");
-        return new(Path.GetFullPath(Path.Combine(configuration["contentRoot"] ?? Directory.GetCurrentDirectory(), path)));
     }
 }

@@ -2,6 +2,7 @@ using Bepthaymao.Application.Abstractions.Errors;
 using Bepthaymao.Application.Abstractions.Messaging;
 using Bepthaymao.Application.Abstractions.Persistence;
 using Bepthaymao.Application.Abstractions.Security;
+using Bepthaymao.Application.Media;
 using Bepthaymao.Domain.Shop;
 using FluentValidation;
 
@@ -23,7 +24,8 @@ public sealed record BannerDto(Guid Id, string Title, string? Body, string? Imag
 
 public sealed record ShopContentDto(IReadOnlyList<BannerDto> Banners, string? About);
 
-public sealed record BannerInputData(string Title, string? Body, string? ImageUrl, Guid? LinkDishId, int SortOrder, bool IsActive)
+public sealed record BannerInputData(string Title, string? Body, string? ImageUrl, Guid? LinkDishId, int SortOrder, bool IsActive,
+    string? ImageUploadKey = null)
 {
     public BannerDetails ToDetails() => new(Title, Body, ImageUrl, LinkDishId, SortOrder, IsActive);
 }
@@ -47,6 +49,7 @@ internal sealed class BannerInputValidator : AbstractValidator<BannerInputData>
         RuleFor(banner => banner.Title).NotEmpty().WithMessage("Nhập tiêu đề.").MaximumLength(ShopBanner.TitleMaxLength).WithMessage("Tiêu đề tối đa 40 ký tự.");
         RuleFor(banner => banner.Body).MaximumLength(ShopBanner.BodyMaxLength).WithMessage("Dòng phụ tối đa 80 ký tự.");
         RuleFor(banner => banner.SortOrder).GreaterThanOrEqualTo(0).WithMessage("Thứ tự là số nguyên từ 0 trở lên.");
+        RuleFor(banner => banner.ImageUploadKey).MaximumLength(100).WithMessage("Mã ảnh tải lên không hợp lệ.");
     }
 }
 
@@ -96,20 +99,24 @@ internal sealed class ListOwnerBannersQueryHandler(ICurrentUser currentUser, ISh
     }
 }
 
-internal sealed class CreateOwnerBannerCommandHandler(ICurrentUser currentUser, IShopStore store, IUnitOfWork unitOfWork, TimeProvider clock)
+internal sealed class CreateOwnerBannerCommandHandler(ICurrentUser currentUser, IShopStore store, IUnitOfWork unitOfWork, TimeProvider clock,
+    StagedImagePublisher publisher)
     : ICommandHandler<CreateOwnerBannerCommand, BannerDto>
 {
     public async Task<BannerDto> Handle(CreateOwnerBannerCommand command, CancellationToken cancellationToken)
     {
         Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
-        ShopBanner banner = ShopBanner.Create(Guid.CreateVersion7(), ownerId, command.Banner.ToDetails(), clock.GetUtcNow());
+        string? image = await ImageInput.ResolveAsync(publisher, ownerId, command.Banner.ImageUploadKey, command.Banner.ImageUrl, null,
+            MediaKind.Banner, cancellationToken);
+        ShopBanner banner = ShopBanner.Create(Guid.CreateVersion7(), ownerId, command.Banner.ToDetails() with { ImageUrl = image }, clock.GetUtcNow());
         store.AddBanner(banner);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return banner.ToDto();
     }
 }
 
-internal sealed class UpdateOwnerBannerCommandHandler(ICurrentUser currentUser, IShopStore store, IUnitOfWork unitOfWork, TimeProvider clock)
+internal sealed class UpdateOwnerBannerCommandHandler(ICurrentUser currentUser, IShopStore store, IUnitOfWork unitOfWork, TimeProvider clock,
+    StagedImagePublisher publisher)
     : ICommandHandler<UpdateOwnerBannerCommand, BannerDto>
 {
     public async Task<BannerDto> Handle(UpdateOwnerBannerCommand command, CancellationToken cancellationToken)
@@ -117,7 +124,9 @@ internal sealed class UpdateOwnerBannerCommandHandler(ICurrentUser currentUser, 
         Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
         ShopBanner banner = await store.FindBannerAsync(command.BannerId, cancellationToken) is { } found && found.OwnerId == ownerId
             ? found : throw new NotFoundException();
-        banner.Apply(command.Banner.ToDetails(), clock.GetUtcNow());
+        string? image = await ImageInput.ResolveAsync(publisher, ownerId, command.Banner.ImageUploadKey, command.Banner.ImageUrl, banner.ImageUrl,
+            MediaKind.Banner, cancellationToken);
+        banner.Apply(command.Banner.ToDetails() with { ImageUrl = image }, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return banner.ToDto();
     }

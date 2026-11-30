@@ -16,7 +16,7 @@ public interface IMediaStorage
 {
     Task<PresignedUploadDto> PresignUploadAsync(Guid ownerId, string contentType, CancellationToken cancellationToken);
 
-    /// <summary>Mở object tạm của đúng Owner; null khi không có hoặc key không thuộc Owner đó.</summary>
+    /// <summary>Mở object tạm của đúng Owner; null khi không có hoặc key không thuộc Owner đó. Key không chứa ownerId thô.</summary>
     Task<Stream?> OpenStagedAsync(Guid ownerId, string uploadKey, CancellationToken cancellationToken);
 
     /// <summary>Ghi WebP vào bucket công khai, trả đường dẫn trên site, ví dụ <c>/media/mon/&lt;uuid&gt;.webp</c>.</summary>

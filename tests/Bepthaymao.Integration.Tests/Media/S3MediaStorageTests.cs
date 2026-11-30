@@ -43,10 +43,11 @@ public sealed class S3MediaStorageTests(InfrastructureFixture infrastructure) : 
         PresignedUploadDto upload = await publicSigner.PresignUploadAsync(owner, "image/png", TestContext.Current.CancellationToken);
 
         Assert.StartsWith($"https://quan.example/{_prefix}-staging", upload.UploadUrl, StringComparison.Ordinal);
-        Assert.StartsWith($"https://quan.example/{_prefix}-staging/{owner}/", upload.PreviewUrl, StringComparison.Ordinal);
+        Assert.StartsWith($"https://quan.example/{_prefix}-staging/{S3MediaStorage.OwnerSegment(owner)}/", upload.PreviewUrl, StringComparison.Ordinal);
         Assert.Contains("X-Amz-Signature", upload.PreviewUrl, StringComparison.Ordinal);
         Assert.Equal(upload.UploadKey, upload.Fields["key"]);
-        Assert.StartsWith($"{owner}/", upload.UploadKey, StringComparison.Ordinal);
+        Assert.StartsWith($"{S3MediaStorage.OwnerSegment(owner)}/", upload.UploadKey, StringComparison.Ordinal);
+        Assert.DoesNotContain(owner.ToString(), upload.UploadKey, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("image/png", upload.Fields["Content-Type"]);
         Assert.InRange(upload.ExpiresAt - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(9), TimeSpan.FromMinutes(10.5));
     }
@@ -106,6 +107,16 @@ public sealed class S3MediaStorageTests(InfrastructureFixture infrastructure) : 
         Assert.Equal(HttpStatusCode.Forbidden, listing.StatusCode);
         using HttpResponseMessage staging = await _http.GetAsync($"{infrastructure.MinioEndpoint}/{_prefix}-staging/x", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, staging.StatusCode);
+    }
+
+    [Fact]
+    public async Task UnreachableStorageBecomes503()
+    {
+        S3MediaOptions dead = Options("http://127.0.0.1:1");
+        dead.ServiceUrl = "http://127.0.0.1:1";
+        using S3MediaStorage storage = new(dead, TimeProvider.System);
+        await Assert.ThrowsAsync<Application.Abstractions.Errors.ServiceUnavailableException>(() =>
+            storage.PublishWebpAsync(MediaKind.Dish, [1], TestContext.Current.CancellationToken));
     }
 
     private static async Task<HttpResponseMessage> PostAsync(PresignedUploadDto upload, byte[] body, string fileType, string? forgedType = null)

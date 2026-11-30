@@ -65,6 +65,14 @@ internal sealed class ApiExceptionHandler(
                 Title = tooLarge.Message,
             };
         }
+        else if (exception is ServiceUnavailableException unavailableService)
+        {
+            problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status503ServiceUnavailable,
+                Title = unavailableService.Message,
+            };
+        }
         else if (exception is UnsupportedMediaTypeException unsupported)
         {
             problemDetails = new ProblemDetails

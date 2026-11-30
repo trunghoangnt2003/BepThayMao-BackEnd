@@ -3,6 +3,7 @@ using System.Net;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Bepthaymao.Application.Abstractions.Errors;
 using Bepthaymao.Application.Media;
 using Bepthaymao.Application.Menu;
 
@@ -57,11 +58,18 @@ internal sealed class S3MediaStorage : IMediaStorage, IMediaBootstrap, IDisposab
         UseHttp = serviceUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase),
     };
 
+    /// <summary>Thư mục tạm theo Owner: băm ownerId để key trả cho trình duyệt không lộ ID chủ chuỗi.</summary>
+    internal static string OwnerSegment(Guid ownerId) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(ownerId.ToByteArray()))[..32];
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_options.ServiceUrl);
 
-    public async Task<PresignedUploadDto> PresignUploadAsync(Guid ownerId, string contentType, CancellationToken cancellationToken)
+    public Task<PresignedUploadDto> PresignUploadAsync(Guid ownerId, string contentType, CancellationToken cancellationToken) =>
+        GuardAsync(() => PresignCoreAsync(ownerId, contentType));
+
+    private async Task<PresignedUploadDto> PresignCoreAsync(Guid ownerId, string contentType)
     {
-        string key = $"{ownerId}/{Guid.CreateVersion7():N}";
+        string key = $"{OwnerSegment(ownerId)}/{Guid.CreateVersion7():N}";
         DateTime expires = _clock.GetUtcNow().Add(MediaRules.PresignLifetime).UtcDateTime;
         CreatePresignedPostResponse post = await _signer.CreatePresignedPostAsync(new CreatePresignedPostRequest
         {
@@ -87,16 +95,19 @@ internal sealed class S3MediaStorage : IMediaStorage, IMediaBootstrap, IDisposab
         return new(post.Url, fields, preview, key, new DateTimeOffset(expires, TimeSpan.Zero));
     }
 
-    public async Task<Stream?> OpenStagedAsync(Guid ownerId, string uploadKey, CancellationToken cancellationToken)
+    public Task<Stream?> OpenStagedAsync(Guid ownerId, string uploadKey, CancellationToken cancellationToken) =>
+        GuardAsync(() => OpenStagedCoreAsync(ownerId, uploadKey, cancellationToken));
+
+    private async Task<Stream?> OpenStagedCoreAsync(Guid ownerId, string uploadKey, CancellationToken cancellationToken)
     {
-        if (!uploadKey.StartsWith(ownerId + "/", StringComparison.Ordinal) || uploadKey.Contains("..", StringComparison.Ordinal)) return null;
+        if (!uploadKey.StartsWith(OwnerSegment(ownerId) + "/", StringComparison.Ordinal) || uploadKey.Contains("..", StringComparison.Ordinal)) return null;
         try
         {
             GetObjectResponse response = await _internal.GetObjectAsync(_options.StagingBucket, uploadKey, cancellationToken);
             if (response.ContentLength > DishImageRules.MaxBytes)
             {
                 response.Dispose();
-                throw new Application.Abstractions.Errors.PayloadTooLargeException("Ảnh lớn hơn 2 MB. Chọn ảnh nhỏ hơn.");
+                throw new PayloadTooLargeException("Ảnh lớn hơn 2 MB. Chọn ảnh nhỏ hơn.");
             }
             return response.ResponseStream;
         }
@@ -106,7 +117,10 @@ internal sealed class S3MediaStorage : IMediaStorage, IMediaBootstrap, IDisposab
         }
     }
 
-    public async Task<string> PublishWebpAsync(MediaKind kind, byte[] webp, CancellationToken cancellationToken)
+    public Task<string> PublishWebpAsync(MediaKind kind, byte[] webp, CancellationToken cancellationToken) =>
+        GuardAsync(() => PublishCoreAsync(kind, webp, cancellationToken));
+
+    private async Task<string> PublishCoreAsync(MediaKind kind, byte[] webp, CancellationToken cancellationToken)
     {
         string key = $"{MediaRules.Folder(kind)}/{Guid.CreateVersion7():N}.webp";
         using MemoryStream body = new(webp, writable: false);
@@ -123,7 +137,18 @@ internal sealed class S3MediaStorage : IMediaStorage, IMediaBootstrap, IDisposab
     }
 
     public Task DeleteStagedAsync(string uploadKey, CancellationToken cancellationToken) =>
-        _internal.DeleteObjectAsync(_options.StagingBucket, uploadKey, cancellationToken);
+        GuardAsync(() => _internal.DeleteObjectAsync(_options.StagingBucket, uploadKey, cancellationToken));
+
+    /// <summary>MinIO không phản hồi hoặc lỗi máy chủ: đổi thành 503 với câu tiếng Việt, không lộ chi tiết kho.</summary>
+    private static async Task<T> GuardAsync<T>(Func<Task<T>> call)
+    {
+        try { return await call(); }
+        catch (Exception error) when (error is HttpRequestException or TimeoutException
+            || (error is AmazonServiceException service && (int)service.StatusCode >= 500))
+        {
+            throw new ServiceUnavailableException("Kho ảnh tạm thời không phản hồi. Thử lại sau ít phút.", error);
+        }
+    }
 
     /// <summary>Tạo bucket, policy đọc công khai cho ảnh và vòng đời 1 ngày cho bucket tạm; chạy lặp lại an toàn.</summary>
     public async Task EnsureBucketsAsync(CancellationToken cancellationToken)
