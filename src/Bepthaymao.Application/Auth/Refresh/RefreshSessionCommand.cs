@@ -24,6 +24,6 @@ internal sealed class RefreshSessionCommandHandler(IRefreshTokenService refreshT
         AuthenticatedUser user = await authenticator.FindByIdAsync(rotated.UserId, cancellationToken)
             ?? throw new AuthenticationFailedException();
         (string token, int expiresIn) = accessTokens.Issue(user);
-        return new(new(token, expiresIn, user.Role, user.UserName), rotated.Next);
+        return new(new(token, expiresIn, user.Role, user.UserName, user.Access), rotated.Next);
     }
 }

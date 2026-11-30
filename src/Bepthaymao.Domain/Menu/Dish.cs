@@ -25,6 +25,8 @@ public sealed class Dish
     public long Price { get; private set; }
     public string? ImageUrl { get; private set; }
     public DishCategory Category { get; private set; }
+    public Guid? CategoryId { get; private set; }
+    public MenuCategory? CategoryDefinition { get; private set; }
     public bool IsFeatured { get; private set; }
     public int SortOrder { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -53,6 +55,7 @@ public sealed class Dish
         Price = details.Price;
         ImageUrl = string.IsNullOrWhiteSpace(details.ImageUrl) ? null : details.ImageUrl.Trim();
         Category = details.Category;
+        CategoryId = details.CategoryId ?? CategoryId;
         IsFeatured = details.IsFeatured;
         SortOrder = details.SortOrder;
     }
@@ -61,7 +64,7 @@ public sealed class Dish
 }
 
 public sealed record DishDetails(string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder);
+    bool IsFeatured, int SortOrder, Guid? CategoryId = null);
 
 /// <summary>Tình trạng còn món của một món chung tại một cơ sở; thiếu dòng nghĩa là còn món.</summary>
 public sealed class BranchDish : IBranchScoped

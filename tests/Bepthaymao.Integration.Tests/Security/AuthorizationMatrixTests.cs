@@ -125,6 +125,19 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         new("POST", "/me/telegram/link-code", false, false, 200, AnyStaff: true),
         new("GET", "/me/telegram/link", false, false, 200, AnyStaff: true),
         new("DELETE", "/me/telegram/link", false, false, 204, AnyStaff: true),
+        new("GET", "/me/access", false, false, 200, AnyStaff: true),
+        new("GET", "/owner/permissions", true, false, 200),
+        new("GET", "/owner/roles", true, false, 200),
+        new("POST", "/owner/roles", true, false, 201),
+        new("PUT", "/owner/roles/{roleId}", true, false, 404),
+        new("GET", "/owner/staff", true, false, 200),
+        // Danh sách cơ sở rỗng: Owner nhận 400 hợp lệ hoá, không tạo tài khoản thật; quản lý vẫn bị chặn 403 trước đó.
+        new("POST", "/owner/staff", true, false, 400),
+        new("PUT", "/owner/staff/{userId}", true, false, 400),
+        new("POST", "/owner/staff/{userId}/reset-password", true, false, 404),
+        new("GET", "/owner/menu/categories", true, false, 200),
+        new("POST", "/owner/menu/categories", true, false, 201),
+        new("PUT", "/owner/menu/categories/{categoryId}", true, false, 404),
     ];
 
     private static readonly string[] _subjects = ["Anonymous", "Owner1", "Owner2", "ManagerA1", "ManagerA2", "ManagerB1"];
@@ -134,6 +147,8 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
     private static readonly Dictionary<string, string> _ownerOfBranch = new() { ["A1"] = "Owner1", ["A2"] = "Owner1", ["B1"] = "Owner2" };
 
     private static int _createdManagers;
+    // Guid.Empty là vai trò Admin được bảo vệ (403); dùng ID không tồn tại để kiểm đường 404.
+    private static readonly Guid _missingRole = Guid.CreateVersion7();
 
     private static int Expected(Endpoint endpoint, string subject, string branch)
     {
@@ -191,7 +206,8 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         string path = "/api/v1" + endpoint.Template.Replace("{orderId}", Guid.Empty.ToString(), StringComparison.Ordinal).Replace("{branchId}", IdOf(branch).ToString(), StringComparison.Ordinal);
         if (path.Contains("{dishId}", StringComparison.Ordinal))
             path = path.Replace("{dishId}", (await DishFor(endpoint, subject, branch)).ToString(), StringComparison.Ordinal);
-        path = path.Replace("{kind}", "privacy", StringComparison.Ordinal).Replace("{userId}", Guid.Empty.ToString(), StringComparison.Ordinal);
+        path = path.Replace("{kind}", "privacy", StringComparison.Ordinal).Replace("{userId}", Guid.Empty.ToString(), StringComparison.Ordinal)
+            .Replace("{roleId}", _missingRole.ToString(), StringComparison.Ordinal).Replace("{categoryId}", Guid.Empty.ToString(), StringComparison.Ordinal);
         if (path.Contains("{bannerId}", StringComparison.Ordinal))
             path = path.Replace("{bannerId}", (endpoint.Method == "DELETE" ? await fixture.CreateBannerAsync(fixture.World.Owner1Id) : fixture.Owner1Banner).ToString(), StringComparison.Ordinal);
         using HttpRequestMessage request = new(new HttpMethod(endpoint.Method), path);
@@ -228,6 +244,34 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         "PUT /owner/shop-content/about" => new JsonObject { ["about"] = "Giới thiệu ma trận" },
         "PUT /owner/shop-content/legal" => new JsonObject { ["businessName"] = "Hộ kinh doanh ma trận" },
         "PUT /owner/shop-content/policies/{kind}" => new JsonObject { ["body"] = "Chính sách ma trận" },
+        "POST /owner/roles" or "PUT /owner/roles/{roleId}" => new JsonObject
+        {
+            ["name"] = $"Vai trò ma trận {Interlocked.Increment(ref _createdManagers)}",
+            ["permissions"] = new JsonArray("orders.read"),
+        },
+        // Vai trò không tồn tại: Owner nhận 404 mà không tạo tài khoản thật trong dữ liệu mẫu.
+        "POST /owner/staff" => new JsonObject
+        {
+            ["identifier"] = $"nhan-vien-ma-tran-{Interlocked.Increment(ref _createdManagers)}",
+            ["displayName"] = "Nhân viên ma trận",
+            ["password"] = "mat-khau-nhan-vien-12",
+            ["roleId"] = Guid.Empty,
+            ["branchIds"] = new JsonArray(),
+        },
+        "PUT /owner/staff/{userId}" => new JsonObject
+        {
+            ["displayName"] = "Nhân viên ma trận",
+            ["roleId"] = Guid.Empty,
+            ["branchIds"] = new JsonArray(),
+            ["isActive"] = true,
+        },
+        "POST /owner/staff/{userId}/reset-password" => new JsonObject { ["password"] = "mat-khau-moi-ma-tran-12" },
+        "POST /owner/menu/categories" or "PUT /owner/menu/categories/{categoryId}" => new JsonObject
+        {
+            ["name"] = $"Danh mục ma trận {Interlocked.Increment(ref _createdManagers)}",
+            ["sortOrder"] = 10,
+            ["isActive"] = true,
+        },
         _ => new JsonObject
         {
             ["phone"] = "0901234567",

@@ -13,9 +13,9 @@ namespace Bepthaymao.Api.Endpoints.Menu;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DishInputRequest([property: JsonRequired] string Name, [property: JsonRequired] long Price,
-    [property: JsonRequired] DishCategory Category, string? Description = null, string? ImageUrl = null, bool IsFeatured = false, int SortOrder = 0)
+    [property: JsonRequired] DishCategory Category, string? Description = null, string? ImageUrl = null, bool IsFeatured = false, int SortOrder = 0, Guid? CategoryId = null)
 {
-    internal DishInputData ToData() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder);
+    internal DishInputData ToData() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId);
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

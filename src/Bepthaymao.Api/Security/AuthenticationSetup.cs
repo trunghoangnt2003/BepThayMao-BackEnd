@@ -71,9 +71,9 @@ internal static class AuthenticationSetup
         services.AddAuthorization(options =>
         {
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-            options.AddPolicy(PolicyNames.OwnerOnly, policy => policy.RequireAuthenticatedUser().RequireRole("Owner").RequireClaim("owner_id"));
-            options.AddPolicy(PolicyNames.ManagerOnly, policy => policy.RequireAuthenticatedUser().RequireRole("BranchManager").RequireClaim("branch_id"));
-            options.AddPolicy(PolicyNames.StaffOnly, policy => policy.RequireAuthenticatedUser().RequireRole("Owner", "BranchManager"));
+            options.AddPolicy(PolicyNames.OwnerOnly, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => context.Resource is HttpContext http && RequestStaffAccess.Read(http)?.OwnerAllowed == true));
+            options.AddPolicy(PolicyNames.ManagerOnly, policy => policy.RequireAuthenticatedUser().RequireRole("BranchManager", "BranchStaff").RequireAssertion(context => context.Resource is HttpContext http && RequestStaffAccess.Read(http)?.SelectedBranchId is not null));
+            options.AddPolicy(PolicyNames.StaffOnly, policy => policy.RequireAuthenticatedUser().RequireRole("Owner", "BranchManager", "BranchStaff"));
         });
         services.AddHttpContextAccessor();
         services.AddScoped<SystemScopeGrant>();

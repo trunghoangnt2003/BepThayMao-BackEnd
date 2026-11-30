@@ -16,8 +16,9 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor accessor, SystemScope
     private bool UseDelegated => delegated.IsSet && accessor.HttpContext is null;
 
     public Guid? UserId => UseDelegated ? delegated.UserId : ReadGuid("sub");
-    public Guid? OwnerId => UseDelegated ? delegated.OwnerId : ReadGuid("owner_id");
-    public Guid? BranchId => UseDelegated ? delegated.BranchId : ReadGuid("branch_id");
+    public Guid? OwnerId => UseDelegated ? delegated.OwnerId : ReadGuid("owner_id") ?? RequestStaffAccess.Read(accessor.HttpContext)?.Access.OwnerId;
+    Guid? IDataScope.OwnerId => UseDelegated ? delegated.OwnerId : ReadGuid("owner_id");
+    public Guid? BranchId => UseDelegated ? delegated.BranchId : RequestStaffAccess.Read(accessor.HttpContext)?.SelectedBranchId ?? ReadGuid("branch_id");
     public UserRole? Role => UseDelegated ? delegated.Role : Enum.TryParse(Principal?.FindFirstValue("role"), out UserRole role) ? role : null;
 
     private Guid? ReadGuid(string claim) => Guid.TryParse(Principal?.FindFirstValue(claim), out Guid value) ? value : null;

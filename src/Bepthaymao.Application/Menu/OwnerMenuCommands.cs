@@ -67,10 +67,17 @@ internal sealed class CreateOwnerDishCommandHandler(ICurrentUser currentUser, IM
     public async Task<DishDto> Handle(CreateOwnerDishCommand command, CancellationToken cancellationToken)
     {
         Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
+        await ValidateCategoryAsync(store, ownerId, command.Dish.CategoryId, cancellationToken);
         Dish dish = Dish.Create(Guid.CreateVersion7(), ownerId, command.Dish.ToDetails(), clock.GetUtcNow());
         store.AddDish(dish);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await OwnerDishMapper.LoadAsync(store, ownerId, cancellationToken)).ToDto(dish);
+    }
+    internal static async Task ValidateCategoryAsync(IMenuStore store, Guid ownerId, Guid? categoryId, CancellationToken cancellationToken)
+    {
+        if (categoryId is null) return;
+        MenuCategory? category = await store.FindCategoryAsync(categoryId.Value, cancellationToken);
+        if (category is null || category.OwnerId != ownerId) throw new NotFoundException();
     }
 }
 
@@ -81,6 +88,7 @@ internal sealed class UpdateOwnerDishCommandHandler(ICurrentUser currentUser, IM
     {
         Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
         Dish dish = await OwnerDishMapper.FindOwnedAsync(store, ownerId, command.DishId, cancellationToken);
+        await CreateOwnerDishCommandHandler.ValidateCategoryAsync(store, ownerId, command.Dish.CategoryId, cancellationToken);
         dish.Apply(command.Dish.ToDetails());
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await OwnerDishMapper.LoadAsync(store, ownerId, cancellationToken)).ToDto(dish);
@@ -118,5 +126,8 @@ internal sealed record OwnerDishMapper(IReadOnlyList<ActiveBranchInfo> Branches,
     }
 
     public DishDto ToDto(Dish dish) => new(dish.Id, dish.Name, dish.Description, dish.Price, dish.ImageUrl, dish.Category, dish.IsFeatured,
-        dish.SortOrder, PaidQuantities.GetValueOrDefault(dish.Id), Branches.Count(branch => Unavailable.Contains((branch.Id, dish.Id))));
+        dish.SortOrder, PaidQuantities.GetValueOrDefault(dish.Id), Branches.Count(branch => Unavailable.Contains((branch.Id, dish.Id))), Category(dish));
+
+    internal static MenuCategoryDto? Category(Dish dish) => dish.CategoryDefinition is { } category
+        ? new(category.Id, category.Name, category.IsAddon, category.SortOrder, category.IsActive) : null;
 }

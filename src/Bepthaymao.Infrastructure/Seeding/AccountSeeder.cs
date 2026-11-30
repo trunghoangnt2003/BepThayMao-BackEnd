@@ -28,10 +28,10 @@ public sealed class AccountSeeder(UserManager<AppUser> users, AppDbContext db, T
 
     public async Task<bool> EnsureManagerAsync(Guid branchId, string userName, string password, CancellationToken cancellationToken)
     {
-        if (await db.Users.AnyAsync(user => user.BranchId == branchId, cancellationToken)) return false;
+        if (await db.Users.AnyAsync(user => user.BranchId == branchId && user.IsPrimaryManager, cancellationToken)) return false;
         if (await users.FindByNameAsync(userName) is not null)
             throw new InvalidOperationException("Tên đăng nhập quản lý đã được sử dụng.");
-        AppUser user = new() { Id = Guid.CreateVersion7(), UserName = userName, BranchId = branchId, CreatedAt = clock.GetUtcNow() };
+        AppUser user = new() { Id = Guid.CreateVersion7(), UserName = userName, BranchId = branchId, IsPrimaryManager = true, CreatedAt = clock.GetUtcNow() };
         RequireSuccess(await users.CreateAsync(user, password));
         RequireSuccess(await users.AddToRoleAsync(user, "BranchManager"));
         return true;

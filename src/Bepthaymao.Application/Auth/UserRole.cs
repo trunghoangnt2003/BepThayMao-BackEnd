@@ -1,3 +1,3 @@
 namespace Bepthaymao.Application.Auth;
 
-public enum UserRole { Owner, BranchManager }
+public enum UserRole { Owner, BranchManager, BranchStaff }

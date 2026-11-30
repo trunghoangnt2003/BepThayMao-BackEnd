@@ -350,6 +350,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("category");
 
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -393,6 +397,9 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_dishes");
 
+                    b.HasIndex("OwnerId", "CategoryId")
+                        .HasDatabaseName("ix_dishes_owner_id_category_id");
+
                     b.HasIndex("OwnerId", "Category", "SortOrder")
                         .HasDatabaseName("ix_dishes_owner_id_category_sort_order");
 
@@ -420,6 +427,67 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasName("pk_dish_stats");
 
                     b.ToTable("dish_stats", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Menu.MenuCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsAddon")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_addon");
+
+                    b.Property<string>("LegacyCategory")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("legacy_category");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_menu_categories");
+
+                    b.HasAlternateKey("OwnerId", "Id")
+                        .HasName("ak_menu_categories_owner_id_id");
+
+                    b.HasIndex("OwnerId", "IsAddon")
+                        .IsUnique()
+                        .HasDatabaseName("ix_menu_categories_owner_id_is_addon")
+                        .HasFilter("is_addon = true");
+
+                    b.HasIndex("OwnerId", "LegacyCategory")
+                        .IsUnique()
+                        .HasDatabaseName("ix_menu_categories_owner_id_legacy_category");
+
+                    b.HasIndex("OwnerId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_menu_categories_owner_id_normalized_name");
+
+                    b.ToTable("menu_categories", (string)null);
                 });
 
             modelBuilder.Entity("Bepthaymao.Domain.Orders.Order", b =>
@@ -1021,6 +1089,118 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                     b.ToTable("shop_policies", (string)null);
                 });
 
+            modelBuilder.Entity("Bepthaymao.Domain.Staff.StaffAccessAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("After")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("after");
+
+                    b.Property<string>("Before")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_access_audits");
+
+                    b.HasIndex("OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_staff_access_audits_owner_id_created_at");
+
+                    b.ToTable("staff_access_audits", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Staff.StaffBranchAssignment", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.HasKey("UserId", "BranchId")
+                        .HasName("pk_staff_branch_assignments");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_staff_branch_assignments_branch_id");
+
+                    b.ToTable("staff_branch_assignments", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Staff.StaffRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DefaultKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("default_kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.PrimitiveCollection<string[]>("Permissions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("permissions");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_roles");
+
+                    b.HasIndex("OwnerId", "DefaultKind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_staff_roles_owner_id_default_kind");
+
+                    b.HasIndex("OwnerId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_staff_roles_owner_id_normalized_name");
+
+                    b.ToTable("staff_roles", (string)null);
+                });
+
             modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramDiscoveredChat", b =>
                 {
                     b.Property<long>("ChatId")
@@ -1186,6 +1366,12 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("access_failed_count");
 
+                    b.Property<long>("AccessVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("access_version");
+
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
@@ -1199,6 +1385,12 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("display_name");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
@@ -1207,6 +1399,16 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsPrimaryManager")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary_manager");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
@@ -1246,6 +1448,14 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
 
+                    b.Property<Guid?>("StaffOwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_owner_id");
+
+                    b.Property<Guid?>("StaffRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_role_id");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("two_factor_enabled");
@@ -1259,7 +1469,6 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasName("pk_users");
 
                     b.HasIndex("BranchId")
-                        .IsUnique()
                         .HasDatabaseName("ix_users_branch_id");
 
                     b.HasIndex("NormalizedEmail")
@@ -1271,6 +1480,17 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_users_owner_id");
+
+                    b.HasIndex("StaffOwnerId")
+                        .HasDatabaseName("ix_users_staff_owner_id");
+
+                    b.HasIndex("StaffRoleId")
+                        .HasDatabaseName("ix_users_staff_role_id");
+
+                    b.HasIndex("BranchId", "IsPrimaryManager")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_branch_id_is_primary_manager")
+                        .HasFilter("is_primary_manager = true");
 
                     b.ToTable("users", (string)null);
                 });
@@ -1406,6 +1626,13 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "seed-manager-v1",
                             Name = "BranchManager",
                             NormalizedName = "BRANCHMANAGER"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-000000000004"),
+                            ConcurrencyStamp = "seed-staff-v1",
+                            Name = "BranchStaff",
+                            NormalizedName = "BRANCHSTAFF"
                         });
                 });
 
@@ -1574,6 +1801,25 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_dishes_owners_owner_id");
+
+                    b.HasOne("Bepthaymao.Domain.Menu.MenuCategory", "CategoryDefinition")
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "CategoryId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_dishes_menu_categories_owner_id_category_id");
+
+                    b.Navigation("CategoryDefinition");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Menu.MenuCategory", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Owners.Owner", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_menu_categories_owners_owner_id");
                 });
 
             modelBuilder.Entity("Bepthaymao.Domain.Orders.Order", b =>
@@ -1668,6 +1914,33 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_shop_policies_owners_owner_id");
                 });
 
+            modelBuilder.Entity("Bepthaymao.Domain.Staff.StaffBranchAssignment", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Branches.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_branch_assignments_branches_branch_id");
+
+                    b.HasOne("Bepthaymao.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_branch_assignments_users_user_id");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Domain.Staff.StaffRole", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Owners.Owner", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_roles_owners_owner_id");
+                });
+
             modelBuilder.Entity("Bepthaymao.Domain.Telegram.TelegramLinkCode", b =>
                 {
                     b.HasOne("Bepthaymao.Infrastructure.Identity.AppUser", null)
@@ -1711,6 +1984,18 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_users_owners_owner_id");
+
+                    b.HasOne("Bepthaymao.Domain.Owners.Owner", null)
+                        .WithMany()
+                        .HasForeignKey("StaffOwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_owners_staff_owner_id");
+
+                    b.HasOne("Bepthaymao.Domain.Staff.StaffRole", null)
+                        .WithMany()
+                        .HasForeignKey("StaffRoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_staff_roles_staff_role_id");
                 });
 
             modelBuilder.Entity("Bepthaymao.Infrastructure.Identity.RefreshToken", b =>

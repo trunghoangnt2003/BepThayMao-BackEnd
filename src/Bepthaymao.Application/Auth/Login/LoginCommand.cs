@@ -25,6 +25,6 @@ internal sealed class LoginCommandHandler(IUserAuthenticator authenticator, IAcc
             ?? throw new AuthenticationFailedException();
         (string token, int expiresIn) = accessTokens.Issue(user);
         IssuedRefreshToken refresh = await refreshTokens.IssueAsync(user.Id, null, cancellationToken);
-        return new(new(token, expiresIn, user.Role, user.UserName), refresh);
+        return new(new(token, expiresIn, user.Role, user.UserName, user.Access), refresh);
     }
 }

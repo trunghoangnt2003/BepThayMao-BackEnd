@@ -26,7 +26,7 @@ internal sealed class ListBranchDishesQueryHandler(ICurrentUser currentUser, IBr
     }
 
     internal static BranchDishDto ToDto(Guid branchId, Dish dish, bool isAvailable) =>
-        new(dish.Id, branchId, dish.Name, dish.Price, dish.ImageUrl, dish.Category, isAvailable);
+        new(dish.Id, branchId, dish.Name, dish.Price, dish.ImageUrl, dish.Category, isAvailable, OwnerDishMapper.Category(dish));
 }
 
 internal sealed class SetDishAvailabilityCommandHandler(ICurrentUser currentUser, IBranchRepository branches, IMenuStore store,

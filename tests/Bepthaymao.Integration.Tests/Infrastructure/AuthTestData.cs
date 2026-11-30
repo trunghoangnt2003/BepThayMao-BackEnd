@@ -19,7 +19,15 @@ internal static class AuthTestData
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         UserManager<AppUser> users = services.GetRequiredService<UserManager<AppUser>>();
-        AppUser user = new() { Id = Guid.CreateVersion7(), UserName = userName, OwnerId = ownerId, BranchId = branchId, CreatedAt = DateTimeOffset.UtcNow };
+        AppUser user = new()
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = userName,
+            OwnerId = ownerId,
+            BranchId = branchId,
+            IsPrimaryManager = role == UserRole.BranchManager && branchId is not null,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
         IdentityResult created = await users.CreateAsync(user, password);
         Assert.True(created.Succeeded, string.Join(";", created.Errors.Select(error => error.Description)));
         IdentityResult assigned = await users.AddToRoleAsync(user, role.ToString());

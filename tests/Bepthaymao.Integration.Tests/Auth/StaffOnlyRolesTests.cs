@@ -25,10 +25,10 @@ public sealed class StaffOnlyRolesTests(InfrastructureFixture infrastructure)
         List<string?> roles = await db.Roles.OrderBy(role => role.Name).Select(role => role.Name)
             .ToListAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["BranchManager", "Owner"], roles);
+        Assert.Equal(["BranchManager", "BranchStaff", "Owner"], roles);
     }
 
     [Fact]
     public void UserRoleHasOnlyStaffValues() =>
-        Assert.Equal([UserRole.Owner, UserRole.BranchManager], Enum.GetValues<UserRole>());
+        Assert.Equal([UserRole.Owner, UserRole.BranchManager, UserRole.BranchStaff], Enum.GetValues<UserRole>());
 }

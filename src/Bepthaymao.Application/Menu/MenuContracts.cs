@@ -17,6 +17,7 @@ public interface IMenuStore
     Task<IReadOnlyList<Dish>> ListDishesAsync(Guid? ownerId, CancellationToken cancellationToken);
     Task<Dish?> FindDishAsync(Guid dishId, CancellationToken cancellationToken);
     void AddDish(Dish dish);
+    Task<MenuCategory?> FindCategoryAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<MenuCategory?>(null);
     Task<IReadOnlyList<ActiveBranchInfo>> ListActiveBranchesAsync(CancellationToken cancellationToken);
     /// <summary>Mọi dòng đang hết món, đọc ngoài filter (luồng công khai).</summary>
     Task<IReadOnlyList<BranchDish>> ListUnavailableAsync(CancellationToken cancellationToken);
@@ -29,23 +30,23 @@ public interface IMenuStore
 }
 
 public sealed record MenuDishDto(Guid Id, string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds);
+    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, MenuCategoryDto? CategoryInfo = null);
 
 public sealed record MenuDishBranchDto(Guid BranchId, string Name, bool IsAvailable, bool IsOpenNow);
 
 public sealed record MenuDishDetailDto(Guid Id, string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, IReadOnlyList<MenuDishBranchDto> Branches);
+    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, IReadOnlyList<MenuDishBranchDto> Branches, MenuCategoryDto? CategoryInfo = null);
 
 public sealed record DishDto(Guid Id, string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder, long OrderCount, int UnavailableBranchCount);
+    bool IsFeatured, int SortOrder, long OrderCount, int UnavailableBranchCount, MenuCategoryDto? CategoryInfo = null);
 
 public sealed record DishInputData(string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder)
+    bool IsFeatured, int SortOrder, Guid? CategoryId = null)
 {
-    public DishDetails ToDetails() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder);
+    public DishDetails ToDetails() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId);
 }
 
-public sealed record BranchDishDto(Guid DishId, Guid BranchId, string Name, long Price, string? ImageUrl, DishCategory Category, bool IsAvailable);
+public sealed record BranchDishDto(Guid DishId, Guid BranchId, string Name, long Price, string? ImageUrl, DishCategory Category, bool IsAvailable, MenuCategoryDto? CategoryInfo = null);
 
 internal static class MenuRules
 {
@@ -54,5 +55,5 @@ internal static class MenuRules
         dish.OwnerId == branch.OwnerId && !unavailable.Contains((branch.Id, dish.Id));
 
     public static IOrderedEnumerable<Dish> Ordered(IEnumerable<Dish> dishes) =>
-        dishes.OrderBy(dish => dish.Category).ThenBy(dish => dish.SortOrder).ThenBy(dish => dish.Name, StringComparer.Ordinal);
+        dishes.OrderBy(dish => dish.CategoryDefinition == null ? (int)dish.Category : dish.CategoryDefinition.SortOrder).ThenBy(dish => dish.SortOrder).ThenBy(dish => dish.Name, StringComparer.Ordinal);
 }

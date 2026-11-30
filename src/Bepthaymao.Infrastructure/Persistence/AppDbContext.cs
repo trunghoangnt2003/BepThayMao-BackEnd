@@ -1,4 +1,5 @@
 using System.Reflection;
+using Bepthaymao.Domain.Staff;
 using System.Text.Json;
 using Bepthaymao.Domain.Events;
 using Bepthaymao.Domain.Payments;
@@ -31,6 +32,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Owner> Owners => Set<Owner>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<StaffRole> StaffRoles => Set<StaffRole>();
+    public DbSet<StaffBranchAssignment> StaffBranchAssignments => Set<StaffBranchAssignment>();
+    public DbSet<StaffAccessAudit> StaffAccessAudits => Set<StaffAccessAudit>();
+    public DbSet<MenuCategory> MenuCategories => Set<MenuCategory>();
     public DbSet<Dish> Dishes => Set<Dish>();
     public DbSet<BranchDish> BranchDishes => Set<BranchDish>();
     public DbSet<ShopBanner> ShopBanners => Set<ShopBanner>();
@@ -71,7 +76,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
         builder.Entity<AppUser>(user =>
         {
             user.ToTable("users");
-            user.HasIndex(value => value.BranchId).IsUnique();
+            user.HasIndex(value => value.BranchId);
+            user.HasIndex(value => new { value.BranchId, value.IsPrimaryManager }).IsUnique().HasFilter("is_primary_manager = true");
+            user.Property(value => value.DisplayName).HasMaxLength(120);
+            user.Property(value => value.IsActive).HasDefaultValue(true);
+            user.Property(value => value.AccessVersion).HasDefaultValue(1L);
+            user.HasOne<StaffRole>().WithMany().HasForeignKey(value => value.StaffRoleId).OnDelete(DeleteBehavior.Restrict);
+            user.HasOne<Owner>().WithMany().HasForeignKey(value => value.StaffOwnerId).OnDelete(DeleteBehavior.Restrict);
             user.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
             user.HasOne<Branch>().WithMany().HasForeignKey(value => value.BranchId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -80,7 +91,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             role.ToTable("roles");
             role.HasData(
                 new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), Name = "Owner", NormalizedName = "OWNER", ConcurrencyStamp = "seed-owner-v1" },
-                new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"), Name = "BranchManager", NormalizedName = "BRANCHMANAGER", ConcurrencyStamp = "seed-manager-v1" });
+                new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"), Name = "BranchManager", NormalizedName = "BRANCHMANAGER", ConcurrencyStamp = "seed-manager-v1" },
+                new IdentityRole<Guid> { Id = Guid.Parse("00000000-0000-0000-0000-000000000004"), Name = "BranchStaff", NormalizedName = "BRANCHSTAFF", ConcurrencyStamp = "seed-staff-v1" });
         });
         builder.Entity<IdentityUserRole<Guid>>().ToTable("user_roles");
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("user_claims");
@@ -133,6 +145,49 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             branch.Property(value => value.SepayAccountRef).HasMaxLength(100);
             branch.Property(value => value.QrProvider).HasConversion<string>().HasMaxLength(10).HasDefaultValue(QrProvider.VietQR);
         });
+        builder.Entity<StaffRole>(role =>
+        {
+            role.ToTable("staff_roles");
+            role.HasKey(value => value.Id);
+            role.Property(value => value.Id).ValueGeneratedNever();
+            role.Property(value => value.Name).HasMaxLength(60);
+            role.Property(value => value.NormalizedName).HasMaxLength(120);
+            role.Property(value => value.DefaultKind).HasMaxLength(20);
+            role.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique();
+            role.HasIndex(value => new { value.OwnerId, value.DefaultKind }).IsUnique();
+            role.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<StaffBranchAssignment>(assignment =>
+        {
+            assignment.ToTable("staff_branch_assignments");
+            assignment.HasKey(value => new { value.UserId, value.BranchId });
+            assignment.HasOne<AppUser>().WithMany().HasForeignKey(value => value.UserId).OnDelete(DeleteBehavior.Cascade);
+            assignment.HasOne<Branch>().WithMany().HasForeignKey(value => value.BranchId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<StaffAccessAudit>(audit =>
+        {
+            audit.ToTable("staff_access_audits");
+            audit.HasKey(value => value.Id);
+            audit.Property(value => value.Id).ValueGeneratedNever();
+            audit.Property(value => value.Action).HasMaxLength(60);
+            audit.Property(value => value.Before).HasColumnType("jsonb");
+            audit.Property(value => value.After).HasColumnType("jsonb");
+            audit.HasIndex(value => new { value.OwnerId, value.CreatedAt });
+        });
+        builder.Entity<MenuCategory>(category =>
+        {
+            category.ToTable("menu_categories");
+            category.HasKey(value => value.Id);
+            category.Property(value => value.Id).ValueGeneratedNever();
+            category.HasAlternateKey(value => new { value.OwnerId, value.Id });
+            category.Property(value => value.Name).HasMaxLength(60);
+            category.Property(value => value.NormalizedName).HasMaxLength(120);
+            category.Property(value => value.LegacyCategory).HasConversion<string>().HasMaxLength(20);
+            category.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique();
+            category.HasIndex(value => new { value.OwnerId, value.LegacyCategory }).IsUnique();
+            category.HasIndex(value => new { value.OwnerId, value.IsAddon }).IsUnique().HasFilter("is_addon = true");
+            category.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<Dish>(dish =>
         {
             dish.ToTable("dishes", table => table.HasCheckConstraint("ck_dishes_price", "price >= 0"));
@@ -144,6 +199,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             dish.Property(value => value.Category).HasConversion<string>().HasMaxLength(20);
             dish.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
             dish.HasIndex(value => new { value.OwnerId, value.Category, value.SortOrder });
+            dish.HasOne(value => value.CategoryDefinition).WithMany().HasForeignKey(value => new { value.OwnerId, value.CategoryId })
+                .HasPrincipalKey(value => new { value.OwnerId, value.Id }).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<BranchDish>(state =>
         {

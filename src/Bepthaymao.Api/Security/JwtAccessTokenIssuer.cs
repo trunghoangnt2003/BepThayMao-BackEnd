@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Globalization;
 using System.Text;
 using Bepthaymao.Application.Auth;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -13,6 +14,7 @@ internal sealed class JwtAccessTokenIssuer(IConfiguration configuration, TimePro
         DateTime now = clock.GetUtcNow().UtcDateTime;
         int expiresIn = configuration.GetValue("Jwt:AccessTokenMinutes", 15) * 60;
         List<Claim> claims = [new("sub", user.Id.ToString()), new("name", user.UserName), new("role", user.Role.ToString())];
+        claims.Add(new("access_version", user.AccessVersion.ToString(CultureInfo.InvariantCulture)));
         if (user.OwnerId is { } ownerId) claims.Add(new("owner_id", ownerId.ToString()));
         if (user.BranchId is { } branchId) claims.Add(new("branch_id", branchId.ToString()));
         SecurityTokenDescriptor descriptor = new()

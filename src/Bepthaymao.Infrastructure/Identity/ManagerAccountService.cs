@@ -13,7 +13,7 @@ internal sealed class ManagerAccountService(UserManager<AppUser> users, TimeProv
     public async Task<string> CreateManagerAsync(Guid branchId, string identifier, string password, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        AppUser user = new() { Id = Guid.CreateVersion7(), UserName = identifier, BranchId = branchId, CreatedAt = clock.GetUtcNow() };
+        AppUser user = new() { Id = Guid.CreateVersion7(), UserName = identifier, BranchId = branchId, IsPrimaryManager = true, CreatedAt = clock.GetUtcNow() };
         IdentityResult created;
         try
         {
@@ -33,7 +33,7 @@ internal sealed class ManagerAccountService(UserManager<AppUser> users, TimeProv
     public async Task<Guid> ResetPasswordAsync(Guid branchId, string newPassword, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        AppUser user = await users.Users.SingleOrDefaultAsync(value => value.BranchId == branchId, cancellationToken)
+        AppUser user = await users.Users.SingleOrDefaultAsync(value => value.BranchId == branchId && value.IsPrimaryManager, cancellationToken)
             ?? throw new NotFoundException();
         // Gỡ rồi đặt mật khẩu là hai lần cập nhật: handler bọc chúng trong một transaction nên lỗi giữa chừng rollback,
         // quản lý không bao giờ mất mật khẩu.

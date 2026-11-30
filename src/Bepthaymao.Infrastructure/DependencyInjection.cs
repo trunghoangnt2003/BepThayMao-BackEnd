@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IBranchRepository, BranchRepository>();
         services.AddScoped<IOwnerBranchReader, OwnerBranchReader>();
         services.AddScoped<IMenuStore, MenuStore>();
+        services.AddScoped<ICategoryCatalog, CategoryCatalog>();
         services.AddScoped<IShopStore, ShopStore>();
         services.AddScoped<ILegalStore, LegalStore>();
         services.AddScoped<IOrderStore, OrderStore>();
@@ -78,6 +79,8 @@ public static class DependencyInjection
             options.Lockout.AllowedForNewUsers = false;
         }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IUserAuthenticator, IdentityUserAuthenticator>();
+        services.AddScoped<IStaffAccessService, StaffAccessService>();
+        services.AddScoped<IStaffAdministration, StaffAdministration>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IManagerAccountService, ManagerAccountService>();
         services.AddScoped<Seeding.AccountSeeder>();

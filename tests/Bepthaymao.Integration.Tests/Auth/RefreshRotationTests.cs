@@ -27,7 +27,7 @@ public sealed class RefreshRotationTests(InfrastructureFixture infrastructure)
         Assert.NotEqual(cookie, next);
         using JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(900, json.RootElement.GetProperty("expiresIn").GetInt32());
-        Assert.Equal(["accessToken", "expiresIn", "identifier", "role"], json.RootElement.EnumerateObject().Select(value => value.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["access", "accessToken", "expiresIn", "identifier", "role"], json.RootElement.EnumerateObject().Select(value => value.Name).Order(StringComparer.Ordinal));
         using IServiceScope scope = factory.Services.CreateSystemScope();
         var tokens = await scope.ServiceProvider.GetRequiredService<AppDbContext>().RefreshTokens.OrderBy(value => value.CreatedAt).ToArrayAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, tokens.Length);

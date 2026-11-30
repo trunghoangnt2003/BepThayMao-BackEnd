@@ -31,7 +31,7 @@ internal sealed class GetMenuDishQueryHandler(IMenuStore store, TimeProvider clo
             .Select(branch => new MenuDishBranchDto(branch.Id, branch.Name,
                 MenuRules.IsAvailableAt(dish, branch, snapshot.Unavailable), OpeningHours.IsOpen(branch.OpenTime, branch.CloseTime, now)))];
         return new(dto.Id, dto.Name, dto.Description, dto.Price, dto.ImageUrl, dto.Category, dto.IsFeatured, dto.OrderCount,
-            dto.UnavailableBranchIds, branches);
+            dto.UnavailableBranchIds, branches, dto.CategoryInfo);
     }
 }
 
@@ -49,5 +49,5 @@ internal sealed record MenuSnapshot(IReadOnlyList<Dish> Dishes, IReadOnlyList<Ac
 
     public MenuDishDto ToDto(Dish dish) => new(dish.Id, dish.Name, dish.Description, dish.Price, dish.ImageUrl, dish.Category,
         dish.IsFeatured, PaidQuantities.GetValueOrDefault(dish.Id),
-        [.. Branches.Where(branch => !MenuRules.IsAvailableAt(dish, branch, Unavailable)).Select(branch => branch.Id)]);
+        [.. Branches.Where(branch => !MenuRules.IsAvailableAt(dish, branch, Unavailable)).Select(branch => branch.Id)], OwnerDishMapper.Category(dish));
 }

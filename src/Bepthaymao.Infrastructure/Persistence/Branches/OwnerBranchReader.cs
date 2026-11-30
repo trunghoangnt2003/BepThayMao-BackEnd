@@ -18,7 +18,7 @@ internal sealed class OwnerBranchReader(AppDbContext context) : IOwnerBranchRead
         IQueryable<Branch> branches = context.Branches.AsNoTracking();
         if (branchId is { } id) branches = branches.Where(branch => branch.Id == id);
         var rows = await (from branch in branches
-                          join user in context.Users.AsNoTracking() on (Guid?)branch.Id equals user.BranchId into managers
+                          join user in context.Users.AsNoTracking().Where(user => user.IsPrimaryManager) on (Guid?)branch.Id equals user.BranchId into managers
                           from manager in managers.DefaultIfEmpty()
                           orderby branch.Name, branch.Id
                           select new { Branch = branch, ManagerIdentifier = manager.UserName }).ToListAsync(cancellationToken);

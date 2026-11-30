@@ -11,10 +11,13 @@ namespace Bepthaymao.Infrastructure.Persistence.Menu;
 internal sealed class MenuStore(AppDbContext context) : IMenuStore
 {
     public async Task<IReadOnlyList<Dish>> ListDishesAsync(Guid? ownerId, CancellationToken cancellationToken) =>
-        await context.Dishes.Where(dish => dish.DeletedAt == null && (ownerId == null || dish.OwnerId == ownerId)).ToListAsync(cancellationToken);
+        await context.Dishes.Include(dish => dish.CategoryDefinition).Where(dish => dish.DeletedAt == null && (ownerId == null ? dish.CategoryDefinition == null || dish.CategoryDefinition.IsActive : dish.OwnerId == ownerId)).ToListAsync(cancellationToken);
 
     public Task<Dish?> FindDishAsync(Guid dishId, CancellationToken cancellationToken) =>
-        context.Dishes.FirstOrDefaultAsync(dish => dish.Id == dishId && dish.DeletedAt == null, cancellationToken);
+        context.Dishes.Include(dish => dish.CategoryDefinition).FirstOrDefaultAsync(dish => dish.Id == dishId && dish.DeletedAt == null, cancellationToken);
+
+    public Task<MenuCategory?> FindCategoryAsync(Guid id, CancellationToken cancellationToken) =>
+        context.MenuCategories.FirstOrDefaultAsync(category => category.Id == id, cancellationToken);
 
     public void AddDish(Dish dish) => context.Dishes.Add(dish);
 

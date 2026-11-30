@@ -1,3 +1,4 @@
+using Bepthaymao.Domain.Staff;
 using Bepthaymao.Domain.Branches;
 using Bepthaymao.Domain.Common;
 using Bepthaymao.Infrastructure.Identity;
@@ -18,7 +19,8 @@ public sealed class QueryFilterConventionTests
             .UseNpgsql("Host=localhost;Database=model-only").UseSnakeCaseNamingConvention().Options, new TestDataScope(true, null, null));
         IModel model = db.GetService<IDesignTimeModel>().Model;
         IEntityType[] scoped = [.. model.GetEntityTypes().Where(entityType =>
-            entityType.ClrType != typeof(AppUser) &&
+            // Ánh xạ danh tính, không phải dữ liệu vận hành: được đọc theo userId khi phân giải quyền, như AppUser.
+            entityType.ClrType != typeof(AppUser) && entityType.ClrType != typeof(StaffBranchAssignment) &&
             (entityType.ClrType == typeof(Branch) || typeof(IBranchScoped).IsAssignableFrom(entityType.ClrType) ||
              entityType.ClrType.GetProperty("BranchId") is not null))];
         Assert.Contains(scoped, entityType => entityType.ClrType == typeof(Branch));
