@@ -3,6 +3,7 @@ using Bepthaymao.Application.Abstractions.Messaging;
 using Bepthaymao.Application.Abstractions.Persistence;
 using Bepthaymao.Application.Abstractions.Security;
 using Bepthaymao.Domain.Menu;
+using Bepthaymao.Application.Media;
 using FluentValidation;
 
 namespace Bepthaymao.Application.Menu;
@@ -24,19 +25,8 @@ internal sealed class DishInputValidator : AbstractValidator<DishInputData>
         RuleFor(dish => dish.Price).GreaterThanOrEqualTo(0).WithMessage("Nhập giá là số nguyên từ 0 trở lên.");
         RuleFor(dish => dish.SortOrder).GreaterThanOrEqualTo(0).WithMessage("Thứ tự là số nguyên từ 0 trở lên.");
         RuleFor(dish => dish.Category).IsInEnum().WithMessage("Nhóm món không hợp lệ.");
-        RuleFor(dish => dish.ImageUrl).Must(BeImageUrl).When(dish => !string.IsNullOrWhiteSpace(dish.ImageUrl))
-            .WithMessage("Đường dẫn ảnh phải bắt đầu bằng http://, https:// hoặc / (ảnh có sẵn trên web của quán).");
+        RuleFor(dish => dish.ImageUploadKey).MaximumLength(100).WithMessage("Mã ảnh tải lên không hợp lệ.");
     }
-
-    private static bool BeImageUrl(string? value) => value is not null && (IsHttpUrl(value) || IsSitePath(value));
-
-    private static bool IsHttpUrl(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
-
-    /// <summary>Ảnh tự host trên web khách, ví dụ /images/mon/xoi-ga.jpg; chặn "//host" (trỏ ra domain khác) và dấu \.</summary>
-    private static bool IsSitePath(string value) =>
-        value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.Contains('\\', StringComparison.Ordinal)
-        && Uri.IsWellFormedUriString(value, UriKind.Relative);
 }
 
 internal sealed class CreateOwnerDishCommandValidator : AbstractValidator<CreateOwnerDishCommand>
@@ -61,14 +51,17 @@ internal sealed class ListOwnerDishesQueryHandler(ICurrentUser currentUser, IMen
     }
 }
 
-internal sealed class CreateOwnerDishCommandHandler(ICurrentUser currentUser, IMenuStore store, IUnitOfWork unitOfWork, TimeProvider clock)
+internal sealed class CreateOwnerDishCommandHandler(ICurrentUser currentUser, IMenuStore store, IUnitOfWork unitOfWork, TimeProvider clock,
+    StagedImagePublisher publisher)
     : ICommandHandler<CreateOwnerDishCommand, DishDto>
 {
     public async Task<DishDto> Handle(CreateOwnerDishCommand command, CancellationToken cancellationToken)
     {
         Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
         await ValidateCategoryAsync(store, ownerId, command.Dish.CategoryId, cancellationToken);
-        Dish dish = Dish.Create(Guid.CreateVersion7(), ownerId, command.Dish.ToDetails(), clock.GetUtcNow());
+        string? image = await ImageInput.ResolveAsync(publisher, ownerId, command.Dish.ImageUploadKey, command.Dish.ImageUrl, null,
+            MediaKind.Dish, cancellationToken);
+        Dish dish = Dish.Create(Guid.CreateVersion7(), ownerId, command.Dish.ToDetails() with { ImageUrl = image }, clock.GetUtcNow());
         store.AddDish(dish);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await OwnerDishMapper.LoadAsync(store, ownerId, cancellationToken)).ToDto(dish);
@@ -81,7 +74,8 @@ internal sealed class CreateOwnerDishCommandHandler(ICurrentUser currentUser, IM
     }
 }
 
-internal sealed class UpdateOwnerDishCommandHandler(ICurrentUser currentUser, IMenuStore store, IUnitOfWork unitOfWork)
+internal sealed class UpdateOwnerDishCommandHandler(ICurrentUser currentUser, IMenuStore store, IUnitOfWork unitOfWork,
+    StagedImagePublisher publisher)
     : ICommandHandler<UpdateOwnerDishCommand, DishDto>
 {
     public async Task<DishDto> Handle(UpdateOwnerDishCommand command, CancellationToken cancellationToken)
@@ -89,7 +83,9 @@ internal sealed class UpdateOwnerDishCommandHandler(ICurrentUser currentUser, IM
         Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
         Dish dish = await OwnerDishMapper.FindOwnedAsync(store, ownerId, command.DishId, cancellationToken);
         await CreateOwnerDishCommandHandler.ValidateCategoryAsync(store, ownerId, command.Dish.CategoryId, cancellationToken);
-        dish.Apply(command.Dish.ToDetails());
+        string? image = await ImageInput.ResolveAsync(publisher, ownerId, command.Dish.ImageUploadKey, command.Dish.ImageUrl, dish.ImageUrl,
+            MediaKind.Dish, cancellationToken);
+        dish.Apply(command.Dish.ToDetails() with { ImageUrl = image });
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await OwnerDishMapper.LoadAsync(store, ownerId, cancellationToken)).ToDto(dish);
     }

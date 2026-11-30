@@ -3272,111 +3272,6 @@
         ]
       }
     },
-    "/api/v1/owner/dish-images": {
-      "post": {
-        "tags": [
-          "Owner"
-        ],
-        "summary": "Tải ảnh món (JPEG, PNG, WebP, tối đa 2 MB)",
-        "description": "Máy chủ kiểm định dạng bằng nội dung, bỏ EXIF, chuyển WebP, tự đặt tên; ảnh chỉ gắn vào món khi lưu món với imageUrl.",
-        "operationId": "uploadDishImage",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "required": [
-                  "file"
-                ],
-                "type": "object",
-                "properties": {
-                  "file": {
-                    "$ref": "#/components/schemas/IFormFile"
-                  }
-                }
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UploadedImageDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Payload Too Large",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Unsupported Media Type",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": [ ]
-          }
-        ]
-      }
-    },
     "/api/v1/owner/shop-content/banners/{bannerId}": {
       "put": {
         "tags": [
@@ -4146,6 +4041,93 @@
         ]
       }
     },
+    "/api/v1/owner/media/uploads": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Xin presigned POST để tải ảnh lên kho tạm (JPEG, PNG, WebP, tối đa 2 MB)",
+        "description": "Trình duyệt POST tệp thẳng lên uploadUrl kèm fields; ảnh chỉ thành công khai khi lưu món/banner với imageUploadKey.",
+        "operationId": "presignMediaUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignedUploadDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/owner/telegram/connections": {
       "get": {
         "tags": [
@@ -4835,6 +4817,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "imageUploadKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false
@@ -5538,6 +5526,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "imageUploadKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false
@@ -5553,10 +5547,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "IFormFile": {
-        "type": "string",
-        "format": "binary"
       },
       "LegalInputRequest": {
         "type": "object",
@@ -6732,6 +6722,49 @@
           }
         }
       },
+      "PresignedUploadDto": {
+        "required": [
+          "uploadUrl",
+          "fields",
+          "previewUrl",
+          "uploadKey",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "uploadUrl": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "previewUrl": {
+            "type": "string"
+          },
+          "uploadKey": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PresignUploadRequest": {
+        "required": [
+          "contentType"
+        ],
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ProblemDetails": {
         "required": [
           "correlationId"
@@ -7337,17 +7370,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "UploadedImageDto": {
-        "required": [
-          "imageUrl"
-        ],
-        "type": "object",
-        "properties": {
-          "imageUrl": {
-            "type": "string"
-          }
-        }
       },
       "UserRole": {
         "enum": [

@@ -62,7 +62,7 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
         "createOwnerBranch" or "updateOwnerBranch" or "resetBranchManagerPassword" => "branches.manage",
         "listManagerDishes" or "listOwnerBranchDishes" => "stock.read",
         "setManagerDishAvailability" or "setOwnerDishAvailability" => "stock.update",
-        "listOwnerDishes" or "createOwnerDish" or "updateOwnerDish" or "deleteOwnerDish" or "uploadDishImage"
+        "listOwnerDishes" or "createOwnerDish" or "updateOwnerDish" or "deleteOwnerDish" or "presignMediaUpload"
             or "listOwnerCategories" or "createOwnerCategory" or "updateOwnerCategory" => "menu.manage",
         "listOwnerBanners" or "createOwnerBanner" or "updateOwnerBanner" or "deleteOwnerBanner" or "updateOwnerAbout"
             or "getOwnerLegal" or "updateOwnerLegal" or "updateOwnerPolicy" => "content.manage",

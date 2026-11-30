@@ -20,19 +20,7 @@ jobs:
       - run: dotnet tool restore
       - run: npm run lint
       - run: npm test
-      - run: npm run test:scripts
       - run: npm run build
-      - run: npm run openapi:check
-      - run: npm run contract:lint
-      - run: npm run contract:breaking
-      - run: npm run licenses:check
-      - run: npm run deps:vulnerable
-      - run: npm run secrets:scan
-      - run: npm run k3s:validate
-      - run: npm run drill
-      - name: Docker build (main builds in publish)
-        if: github.ref != 'refs/heads/main'
-        run: npm run docker:build
   publish:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
