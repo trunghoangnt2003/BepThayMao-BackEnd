@@ -39,6 +39,17 @@ services:
       timeout: 5s
       retries: 12
 
+  minio:
+    # ADR-0022: image Chainguard build từ mã nguồn MinIO (AGPL-3.0), pin digest; không có shell nên api tự tạo bucket.
+    image: cgr.dev/chainguard/minio@sha256:fdbc0d5b977a24ad86a8525f49c6bec64fe869742f92b9009957e67f80729ae4
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set in deploy/.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in deploy/.env}
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:4200,http://localhost:4201,http://localhost:8080
+    ports: ["127.0.0.1:${MINIO_PORT:-9000}:9000"]
+    volumes: [minio:/data]
+
   traefik:
     image: traefik:v3.7.17
     command:
@@ -58,3 +69,4 @@ services:
 
 volumes:
   pgdata:
+  minio:

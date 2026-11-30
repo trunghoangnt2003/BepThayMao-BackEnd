@@ -31,6 +31,9 @@ internal sealed class AuthWorld : IAsyncDisposable
     }
 
     public ApiFactory Factory { get; }
+
+    /// <summary>Tiền tố bucket MinIO của world này: <c>{MediaPrefix}-media</c>, <c>{MediaPrefix}-staging</c>.</summary>
+    public string MediaPrefix { get; private init; } = string.Empty;
     public string ConnectionString { get; }
     public Guid Owner1Id { get; private init; }
     public Guid Owner2Id { get; private init; }
@@ -51,12 +54,14 @@ internal sealed class AuthWorld : IAsyncDisposable
     public static async Task<AuthWorld> CreateAsync(InfrastructureFixture infrastructure)
     {
         string connectionString = await infrastructure.CreateDatabaseAsync();
-        ApiFactory factory = new(new Dictionary<string, string?>
+        string mediaPrefix = "w" + Guid.NewGuid().ToString("N")[..12];
+        Dictionary<string, string?> settings = new(infrastructure.MediaSettings(mediaPrefix))
         {
             ["ConnectionStrings:Default"] = connectionString,
             ["RateLimiting:Public:PermitLimit"] = "1000",
-        });
-        AuthWorld world = new(factory, connectionString) { Owner1Id = Guid.CreateVersion7(), Owner2Id = Guid.CreateVersion7() };
+        };
+        ApiFactory factory = new(settings);
+        AuthWorld world = new(factory, connectionString) { MediaPrefix = mediaPrefix, Owner1Id = Guid.CreateVersion7(), Owner2Id = Guid.CreateVersion7() };
         using IServiceScope scope = factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);

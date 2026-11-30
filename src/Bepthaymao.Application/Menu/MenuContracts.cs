@@ -41,7 +41,7 @@ public sealed record DishDto(Guid Id, string Name, string? Description, long Pri
     bool IsFeatured, int SortOrder, long OrderCount, int UnavailableBranchCount, MenuCategoryDto? CategoryInfo = null);
 
 public sealed record DishInputData(string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder, Guid? CategoryId = null)
+    bool IsFeatured, int SortOrder, Guid? CategoryId = null, string? ImageUploadKey = null)
 {
     public DishDetails ToDetails() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId);
 }

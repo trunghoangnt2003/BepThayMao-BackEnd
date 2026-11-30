@@ -12,6 +12,7 @@ public static class DependencyInjection
         Assembly assembly = typeof(DependencyInjection).Assembly;
         services.AddCqrsHandlers(assembly);
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
+        services.AddScoped<Media.StagedImagePublisher>();
         return services;
     }
 }
