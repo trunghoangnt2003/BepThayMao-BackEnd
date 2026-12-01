@@ -16,20 +16,25 @@ public sealed class TelegramOrderMessenger(AppDbContext db, ITelegramSender send
         ? null
         : options.Value.AdminBaseUrl.TrimEnd('/') + "/orders";
 
-    /// <summary>Nội dung tin đơn đầy đủ: thân tin đơn mới + dòng trạng thái.</summary>
+    /// <summary>Nội dung tin đơn đầy đủ: thân tin đơn + dòng trạng thái.</summary>
     public async Task<string> RenderAsync(Order order, Branch branch, CancellationToken cancellationToken)
     {
         string? actor = await ActorNameAsync(order, cancellationToken);
-        string body = TelegramMessageFormatter.FormatOrderPaid(order, branch, restoredFromExpiry: false, latePayment: order.LatePayment);
+        string body = TelegramMessageFormatter.FormatOrderCard(order, branch, restoredFromExpiry: false, latePayment: order.LatePayment);
         return body + "\n\n" + TelegramOrderPresenter.StatusLine(order, actor);
     }
 
-    public async Task<long> SendNewOrderAsync(Order order, Branch branch, long chatId, bool restoredFromExpiry, bool latePayment, CancellationToken cancellationToken)
+    /// <summary>Gửi thẻ đơn kèm nút theo trạng thái hiện tại; trả <c>message_id</c> để sửa tin về sau.</summary>
+    public async Task<long> SendOrderCardAsync(Order order, Branch branch, long chatId, bool restoredFromExpiry, bool latePayment, CancellationToken cancellationToken)
     {
-        string html = TelegramMessageFormatter.FormatOrderPaid(order, branch, restoredFromExpiry, latePayment)
+        string html = TelegramMessageFormatter.FormatOrderCard(order, branch, restoredFromExpiry, latePayment)
             + "\n\n" + TelegramOrderPresenter.StatusLine(order, null);
         return await sender.SendWithKeyboardAsync(chatId, html, TelegramOrderPresenter.KeyboardFor(order.Status, order.Id), cancellationToken);
     }
+
+    /// <summary>Đơn đã có thẻ trong group <paramref name="chatId"/> chưa.</summary>
+    public Task<bool> HasCardAsync(Guid orderId, long chatId, CancellationToken cancellationToken) =>
+        db.TelegramMessages.AsNoTracking().AnyAsync(m => m.OrderId == orderId && m.ChatId == chatId, cancellationToken);
 
     /// <summary>Sửa tin của đơn theo trạng thái hiện tại. Không có tin đã gửi thì bỏ qua. Lỗi 403 đánh dấu cơ sở <c>Error</c>.</summary>
     public async Task RefreshAsync(Guid orderId, CancellationToken cancellationToken)

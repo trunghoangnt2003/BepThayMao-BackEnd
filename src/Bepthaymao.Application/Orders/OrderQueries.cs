@@ -65,7 +65,8 @@ internal sealed class GetOrderQueryHandler(IOrderStore store, IOrderAccessGrants
         string? bank = order.PaymentBankCode ?? branch.BankCode;
         string? account = order.PaymentAccountNo ?? branch.BankAccountNo;
         PaymentDto? payment = order.IsPaymentOpen(clock.GetUtcNow()) && bank is not null && account is not null
-            ? new(qr.CreateQrUrl(bank, account, order.ItemsTotal, order.Code, branch.QrProvider), order.ItemsTotal, order.Code, order.ExpiresAt)
+            ? new(qr.CreateQrUrl(bank, account, order.ItemsTotal, PaymentTransfer.ContentFor(order.Code), branch.QrProvider),
+                order.ItemsTotal, PaymentTransfer.ContentFor(order.Code), order.ExpiresAt)
             : null;
         return new(order.ToDto(branch.Name, includeCustomer: false), payment);
     }

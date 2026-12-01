@@ -160,10 +160,13 @@ internal sealed class CreateOrderCommandHandler(IMenuStore menu, IOrderStore ord
         return new(Created(order, branch.Name, branch.BankCode!, branch.BankAccountNo!, branch.QrProvider), grants.Issue(order.Id), Replayed: false);
     }
 
-    private OrderCreatedDto Created(Order order, string branchName, string bankCode, string accountNo, Bepthaymao.Domain.Branches.QrProvider provider) =>
-        new(order.ToDto(branchName, includeCustomer: false),
-            new(qr.CreateQrUrl(bankCode, accountNo, order.ItemsTotal, order.Code, provider), order.ItemsTotal, order.Code, order.ExpiresAt),
+    private OrderCreatedDto Created(Order order, string branchName, string bankCode, string accountNo, Bepthaymao.Domain.Branches.QrProvider provider)
+    {
+        string content = PaymentTransfer.ContentFor(order.Code);
+        return new(order.ToDto(branchName, includeCustomer: false),
+            new(qr.CreateQrUrl(bankCode, accountNo, order.ItemsTotal, content, provider), order.ItemsTotal, content, order.ExpiresAt),
             OrderMapping.ShippingNote);
+    }
 
     private async Task<string> NewCodeAsync(CancellationToken cancellationToken)
     {
