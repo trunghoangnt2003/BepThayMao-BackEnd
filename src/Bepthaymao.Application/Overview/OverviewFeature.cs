@@ -47,21 +47,21 @@ public sealed record OverviewDto(int OrdersToday, int PaidOrdersToday, long Paid
     IReadOnlyList<OverviewSoldOutDto> SoldOut, IReadOnlyList<OverviewBranchDto> Branches, IReadOnlyList<OverviewActivityDto> Activity);
 
 /// <summary>Owner có thể lọc một cơ sở của mình; Quản lý luôn là cơ sở trong claim (không nhận branchId).</summary>
-public sealed record GetOverviewQuery(Guid? BranchId) : IQuery<OverviewDto>;
+public sealed record GetOverviewQuery(Guid? BranchId, int Days = 7) : IQuery<OverviewDto>;
 
 internal sealed class GetOverviewQueryHandler(ICurrentUser currentUser, IBranchRepository branches, IOverviewReader reader, TimeProvider clock)
     : IQueryHandler<GetOverviewQuery, OverviewDto>
 {
     private const int _firstHour = 6;
     private const int _lastHour = 21;
-    private const int _days = 7;
 
     public async Task<OverviewDto> Handle(GetOverviewQuery query, CancellationToken cancellationToken)
     {
+        int days = query.Days == 30 ? 30 : 7;
         Guid? only = await ResolveBranchAsync(query.BranchId, cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
         DateOnly today = DateOnly.FromDateTime(OpeningHours.ToLocal(now).DateTime);
-        DateTimeOffset since = now.AddDays(-_days - 1);
+        DateTimeOffset since = now.AddDays(-days - 1);
         IReadOnlyList<OverviewBranch> scope = [.. (await reader.BranchesAsync(cancellationToken)).Where(branch => only is null || branch.Id == only)];
         HashSet<Guid> ids = [.. scope.Select(branch => branch.Id)];
         Dictionary<Guid, string> names = scope.ToDictionary(branch => branch.Id, branch => branch.Name);
@@ -76,7 +76,7 @@ internal sealed class GetOverviewQueryHandler(ICurrentUser currentUser, IBranchR
             todays.Count(order => order.Status == OrderStatus.PendingPayment && order.PaymentStatus == PaymentStatus.Unpaid),
             [.. Enumerable.Range(_firstHour, _lastHour - _firstHour + 1).Select(hour => todays.Count(order => LocalHour(order.CreatedAt) == hour))],
             _firstHour,
-            [.. Enumerable.Range(0, _days).Select(offset => today.AddDays(offset - _days + 1)).Select(date => new OverviewDayDto(date,
+            [.. Enumerable.Range(0, days).Select(offset => today.AddDays(offset - days + 1)).Select(date => new OverviewDayDto(date,
                 orders.Count(order => LocalDate(order.CreatedAt) == date),
                 orders.Where(order => LocalDate(order.CreatedAt) == date && IsPaid(order)).Sum(order => order.ItemsTotal)))],
             [.. todays.Where(order => order.Status != OrderStatus.Cancelled).SelectMany(order => order.Items)

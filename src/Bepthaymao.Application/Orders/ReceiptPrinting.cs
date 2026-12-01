@@ -7,7 +7,7 @@ public enum ReceiptPrinterMode { Browser, Lan, Usb }
 public enum ReceiptCopy { Customer, Kitchen, Both }
 
 public sealed record ReceiptPrinterSettings(ReceiptPrinterMode Mode, int Width, ReceiptCopy Copy, string? Target, bool PrintOnPayment);
-public sealed record ReceiptPrinterConfiguration(ReceiptPrinterSettings Settings, bool HasDeviceKey);
+public sealed record ReceiptPrinterConfiguration(ReceiptPrinterSettings Settings, bool HasDeviceKey, DateTimeOffset? LastBridgeSeenAt = null);
 public sealed record ReceiptPrinterDeviceKey(string Key);
 public sealed record ReceiptLookupQr(string? ImageUrl);
 public sealed record ReceiptPrintPacket(Guid Id, ReceiptPrinterMode Mode, string Target, byte[] Content);

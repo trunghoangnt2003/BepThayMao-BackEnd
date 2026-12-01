@@ -1,7 +1,17 @@
+using System.Collections.Concurrent;
 using Bepthaymao.Application.Orders;
 using Bepthaymao.Domain.Common;
 
 namespace Bepthaymao.Infrastructure.Printing;
+
+internal sealed class ReceiptBridgePresence
+{
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _seen = new();
+
+    public void Touch(Guid branchId, DateTimeOffset at) => _seen[branchId] = at;
+
+    public DateTimeOffset? LastSeen(Guid branchId) => _seen.TryGetValue(branchId, out DateTimeOffset at) ? at : null;
+}
 
 internal sealed class BranchReceiptPrinter : IBranchScoped
 {
@@ -13,7 +23,8 @@ internal sealed class BranchReceiptPrinter : IBranchScoped
     public bool PrintOnPayment { get; set; }
     public string? KeyHash { get; set; }
 
-    public ReceiptPrinterConfiguration ToConfiguration() => new(new(Mode, Width, Copy, Target, PrintOnPayment), KeyHash is not null);
+    public ReceiptPrinterConfiguration ToConfiguration(DateTimeOffset? lastBridgeSeenAt = null) =>
+        new(new(Mode, Width, Copy, Target, PrintOnPayment), KeyHash is not null, lastBridgeSeenAt);
 }
 
 internal sealed class ReceiptPrintJob : IBranchScoped

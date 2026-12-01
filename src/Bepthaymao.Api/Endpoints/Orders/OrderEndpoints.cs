@@ -160,13 +160,13 @@ public static class OrderEndpoints
             .RequireAuthorization(PolicyNames.OwnerOnly)
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
-        v1.MapGet("/owner/overview", async ([FromQuery] Guid? branchId, [FromServices] IQueryHandler<GetOverviewQuery, OverviewDto> handler,
-            CancellationToken cancellationToken) => TypedResults.Ok(await handler.Handle(new(branchId), cancellationToken)))
+        v1.MapGet("/owner/overview", async ([FromQuery] Guid? branchId, [FromQuery] int? days, [FromServices] IQueryHandler<GetOverviewQuery, OverviewDto> handler,
+            CancellationToken cancellationToken) => TypedResults.Ok(await handler.Handle(new(branchId, days ?? 7), cancellationToken)))
             .WithName("getOwnerOverview").WithTags("Owner").WithSummary("Tổng quan hôm nay của mọi cơ sở mình sở hữu, hoặc một cơ sở")
-            .WithDescription("Số đơn, tiền món đã thanh toán, chờ thanh toán, đơn theo giờ, 7 ngày, món đặt nhiều, món đang hết, cơ sở, hoạt động hôm nay (giờ Việt Nam). branchId của Owner khác trả 403.")
+            .WithDescription("Số đơn, tiền món đã thanh toán, chờ thanh toán, đơn theo giờ, 7 hoặc 30 ngày, món đặt nhiều, món đang hết, cơ sở, hoạt động hôm nay (giờ Việt Nam). branchId của Owner khác trả 403.")
             .RequireAuthorization(PolicyNames.OwnerOnly).ProducesOwnerProblems();
-        v1.MapGet("/manager/overview", async ([FromServices] IQueryHandler<GetOverviewQuery, OverviewDto> handler, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await handler.Handle(new(null), cancellationToken)))
+        v1.MapGet("/manager/overview", async ([FromQuery] int? days, [FromServices] IQueryHandler<GetOverviewQuery, OverviewDto> handler, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await handler.Handle(new(null, days ?? 7), cancellationToken)))
             .WithName("getManagerOverview").WithTags("Manager").WithSummary("Tổng quan hôm nay của cơ sở mình")
             .WithDescription("Như tổng quan của Owner, chỉ cơ sở trong claim.").RequireAuthorization(PolicyNames.ManagerOnly)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);

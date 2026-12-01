@@ -1327,7 +1327,7 @@
           "Owner"
         ],
         "summary": "Tổng quan hôm nay của mọi cơ sở mình sở hữu, hoặc một cơ sở",
-        "description": "Số đơn, tiền món đã thanh toán, chờ thanh toán, đơn theo giờ, 7 ngày, món đặt nhiều, món đang hết, cơ sở, hoạt động hôm nay (giờ Việt Nam). branchId của Owner khác trả 403.",
+        "description": "Số đơn, tiền món đã thanh toán, chờ thanh toán, đơn theo giờ, 7 hoặc 30 ngày, món đặt nhiều, món đang hết, cơ sở, hoạt động hôm nay (giờ Việt Nam). branchId của Owner khác trả 403.",
         "operationId": "getOwnerOverview",
         "parameters": [
           {
@@ -1337,6 +1337,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -1387,6 +1396,17 @@
         "summary": "Tổng quan hôm nay của cơ sở mình",
         "description": "Như tổng quan của Owner, chỉ cơ sở trong claim.",
         "operationId": "getManagerOverview",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -10445,6 +10465,13 @@
           },
           "hasDeviceKey": {
             "type": "boolean"
+          },
+          "lastBridgeSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

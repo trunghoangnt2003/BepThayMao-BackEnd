@@ -13,12 +13,12 @@ using QRCoder;
 
 namespace Bepthaymao.Infrastructure.Printing;
 
-internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration configuration, TimeProvider clock) : IReceiptPrinting
+internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration configuration, TimeProvider clock, ReceiptBridgePresence presence) : IReceiptPrinting
 {
     public async Task<ReceiptPrinterConfiguration> GetAsync(Guid branchId, CancellationToken token)
     {
         await RequireBranchAsync(branchId, token);
-        return (await LoadAsync(branchId, token) ?? new() { BranchId = branchId }).ToConfiguration();
+        return (await LoadAsync(branchId, token) ?? new() { BranchId = branchId }).ToConfiguration(presence.LastSeen(branchId));
     }
 
     public async Task<ReceiptPrinterConfiguration> SaveAsync(Guid branchId, ReceiptPrinterSettings settings, CancellationToken token)
@@ -38,7 +38,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
         printer.Target = settings.Mode == ReceiptPrinterMode.Browser ? null : target;
         printer.PrintOnPayment = settings.Mode != ReceiptPrinterMode.Browser && settings.PrintOnPayment;
         await db.SaveChangesAsync(token);
-        return printer.ToConfiguration();
+        return printer.ToConfiguration(presence.LastSeen(branchId));
     }
 
     public async Task<ReceiptPrinterDeviceKey> RotateKeyAsync(Guid branchId, CancellationToken token)
@@ -105,6 +105,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
     {
         await AuthenticateDeviceAsync(branchId, key, token);
         DateTimeOffset now = clock.GetUtcNow();
+        presence.Touch(branchId, now);
         DateTimeOffset cutoff = now.AddHours(-12);
         IQueryable<ReceiptPrintJob> candidates = db.ReceiptPrintJobs.IgnoreQueryFilters([AppDbContext.BranchScope])
             .Where(value => value.BranchId == branchId && value.ClaimedAt == null && value.CreatedAt >= cutoff);
