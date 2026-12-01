@@ -6,7 +6,11 @@ Từ backend chạy `npm run dev:up`, `npm run dev:db -- migrate`, `npm run dev:
 
 ## SePay
 
-Kết nối tài khoản ngân hàng trong SePay, chọn webhook JSON POST tới `/api/v1/webhooks/sepay` trên HTTPS, API Key trùng `SePay__WebhookKey` trong Secret. Chọn gửi lại khi non2xx. Không dùng JWT Owner cho webhook. Nhận200 success:true là DB đã commit, chưa có nghĩa mọi giao dịch đã khớp; xem sổ thanh toán. Sai bank/account/nhiều mã/thiếu tiền giữ Unmatched. Không cộng các khoản thiếu. Dư tiền và tiền tới đơn đã chủ động hủy cần Owner xử lý thủ công. Không có hoàn tiền tự động.
+Kết nối tài khoản ngân hàng trong SePay, chọn webhook JSON POST tới `/api/v1/webhooks/sepay` trên HTTPS, phương thức HMAC-SHA256 với Secret Key trùng `SePay__WebhookKey` trong Secret (tối thiểu 16 ký tự; giữ tên biến cũ, nay dùng làm HMAC secret). Chọn gửi lại khi non2xx. Không dùng JWT Owner cho webhook. Nhận200 success:true là DB đã commit, chưa có nghĩa mọi giao dịch đã khớp; xem sổ thanh toán. Sai bank/account/nhiều mã/thiếu tiền giữ Unmatched. Không cộng các khoản thiếu. Dư tiền và tiền tới đơn đã chủ động hủy cần Owner xử lý thủ công. Không có hoàn tiền tự động.
+
+Theo [chuẩn SePay](https://developer.sepay.vn/vi/sepay-webhooks/xac-thuc), ký `{timestamp}.{raw_body}` và gửi `X-SePay-Signature: sha256=<hex>`, `X-SePay-Timestamp` (Unix seconds). Server kiểm tra chữ ký trước parse JSON hoặc ghi DB, cho phép lệch ±300 giây. Đồng bộ NTP; không parse/serialize lại body trước kiểm tra chữ ký. API key cũ không còn được chấp nhận. Không dán secret vào chat/log/Git.
+
+Khi triển khai, phối hợp cập nhật backend và chọn HMAC-SHA256 trên SePay trong cùng đợt; giữ nguyên biến môi trường hiện có. Production Compose vẫn lấy giá trị từ `SEPAY_WEBHOOK_KEY`. Gửi lại delivery lỗi từ SePay sau khi cấu hình đúng. Rollback cần khôi phục phiên bản backend và phương thức API Key cùng lúc; không thay đổi schema hay xóa ledger. Kiểm thử SePay thật còn pending.
 
 ## Quyền và trạng thái
 

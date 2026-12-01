@@ -129,7 +129,7 @@ internal sealed class PaymentWorld : IAsyncDisposable
     {
         using HttpClient client = Factory.CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/webhooks/sepay") { Content = JsonContent.Create(transfer) };
-        request.Headers.Authorization = new("Apikey", key);
+        await SePaySigning.SignAsync(request, key, Clock, Token);
         return await client.SendAsync(request, Token);
     }
 
