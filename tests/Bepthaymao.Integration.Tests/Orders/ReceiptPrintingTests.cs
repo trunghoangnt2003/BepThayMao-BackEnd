@@ -71,6 +71,23 @@ public sealed class ReceiptPrintingTests(InfrastructureFixture infrastructure) :
         Assert.True(lengths[1] > 0);
     }
 
+    [Fact]
+    public async Task PreviewIsAPngOfTheChosenPaperWidthAndRejectsOtherWidths()
+    {
+        HttpClient owner = await _world.ClientForAsync(AuthSubject.Owner1);
+        string path = $"/api/v1/owner/branches/{_world.BranchA1}/printer/preview";
+        using HttpResponseMessage narrow = await owner.GetAsync(path + "?width=58&copy=Kitchen", Token);
+        Assert.Equal(HttpStatusCode.OK, narrow.StatusCode);
+        Assert.Equal("image/png", narrow.Content.Headers.ContentType?.MediaType);
+        using SkiaSharp.SKBitmap image = SkiaSharp.SKBitmap.Decode(await narrow.Content.ReadAsByteArrayAsync(Token));
+        Assert.Equal(384, image.Width);
+        using HttpResponseMessage invalid = await owner.GetAsync(path + "?width=72", Token);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        HttpClient other = await _world.ClientForAsync(AuthSubject.Owner2);
+        using HttpResponseMessage foreign = await other.GetAsync(path, Token);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+    }
+
     private async Task<Guid> ClaimOnceAsync(HttpClient client, string key)
     {
         HttpResponseMessage[] responses = await Task.WhenAll(

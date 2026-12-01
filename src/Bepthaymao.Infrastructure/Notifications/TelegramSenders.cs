@@ -19,7 +19,14 @@ public sealed class TelegramOptions
 }
 
 /// <summary>Nút inline: <paramref name="CallbackData"/> hoặc <paramref name="Url"/>, không dùng cả hai.</summary>
-public sealed record TelegramButton(string Text, string? CallbackData = null, string? Url = null);
+public sealed record TelegramButton(string Text, string? CallbackData = null, string? Url = null, TelegramButtonStyle? Style = null);
+
+/// <summary>Màu nút inline (Bot API <c>style</c>); không đặt thì app dùng màu mặc định. App cũ hơn 09/02/2026 bỏ qua màu.</summary>
+public enum TelegramButtonStyle
+{
+    Success,
+    Danger
+}
 
 public sealed record TelegramKeyboard(IReadOnlyList<IReadOnlyList<TelegramButton>> Rows)
 {
@@ -201,7 +208,7 @@ internal sealed partial class LiveTelegramSender(
         }, cancellationToken);
     }
 
-    private static Dictionary<string, object?> MessagePayload(long chatId, long? messageId, string html, TelegramKeyboard? keyboard)
+    internal static Dictionary<string, object?> MessagePayload(long chatId, long? messageId, string html, TelegramKeyboard? keyboard)
     {
         Dictionary<string, object?> payload = new()
         {
@@ -215,11 +222,19 @@ internal sealed partial class LiveTelegramSender(
         {
             payload["reply_markup"] = new
             {
-                inline_keyboard = keyboard.Rows.Select(row => row.Select(button => button.Url is not null
-                    ? (object)new { text = button.Text, url = button.Url }
-                    : new { text = button.Text, callback_data = button.CallbackData }).ToArray()).ToArray()
+                inline_keyboard = keyboard.Rows.Select(row => row.Select(ButtonPayload).ToArray()).ToArray()
             };
         }
+        return payload;
+    }
+
+    private static Dictionary<string, string> ButtonPayload(TelegramButton button)
+    {
+        Dictionary<string, string> payload = new() { ["text"] = button.Text };
+        if (button.Url is not null) payload["url"] = button.Url;
+        else payload["callback_data"] = button.CallbackData ?? "";
+        if (button.Style is TelegramButtonStyle style)
+            payload["style"] = style == TelegramButtonStyle.Success ? "success" : "danger";
         return payload;
     }
 

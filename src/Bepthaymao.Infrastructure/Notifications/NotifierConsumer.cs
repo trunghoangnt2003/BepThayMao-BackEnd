@@ -135,7 +135,7 @@ public sealed partial class NotifierConsumer(
             }
             else if (envelope.Type == "order.paid" && hasCard)
             {
-                // Thẻ chờ thanh toán đã có: sửa thẻ để bỏ nút "Hoàn thành"/"Hủy", rồi gửi tin mới báo khách đã thanh toán.
+                // Thẻ chờ thanh toán đã có: sửa thẻ để bỏ nút "Đã nhận tiền"/"Hủy đơn", rồi gửi tin mới báo khách đã thanh toán.
                 await _messenger.RefreshAsync(order.Id, token);
                 bool manual = envelope.Data.TryGetProperty("method", out JsonElement mEl) && mEl.GetString() == "MANUAL";
                 await telegramSender.SendHtmlAsync(chatId, TelegramMessageFormatter.FormatPaymentReceived(order, branch, manual), token);

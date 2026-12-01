@@ -63,7 +63,8 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
         "changeOrderStatus" or "changeOwnerOrderStatus" => "orders.process|orders.cancel",
         "getOwnerOverview" or "getManagerOverview" or "listOwnerPayments" or "listManagerPayments" => "reports.read",
         "setOwnerOrderInternalNote" or "setManagerOrderInternalNote" => "orders.process",
-        "getBranchPrinter" or "saveBranchPrinter" or "rotateBranchPrinterKey" or "testBranchPrinter" or "downloadPrinterBridge" => "branches.manage",
+        "getBranchPrinter" or "saveBranchPrinter" or "rotateBranchPrinterKey" or "testBranchPrinter" or "previewBranchPrinter"
+            or "downloadPrinterBridge" => "branches.manage",
         "getOwnerReceiptLookup" or "getManagerReceiptLookup" => "orders.read",
         "queueOwnerReceipt" or "queueManagerReceipt" => "orders.process",
         "confirmOrderPayment" => "payments.confirm",
