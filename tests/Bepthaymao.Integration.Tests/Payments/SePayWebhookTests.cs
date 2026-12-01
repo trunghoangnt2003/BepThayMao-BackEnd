@@ -107,6 +107,21 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
     }
 
     [Fact]
+    public async Task VietinBankContentWithSevqrPrefixSettlesTheOrder()
+    {
+        Order order = await PlaceAsync();
+        using HttpResponseMessage response = await SendAsync(Transfer(order) with
+        {
+            Content = "CT DEN:424T26C00H4ASGR9 " + PaymentTransfer.ContentFor(order.Code) + " FT26335"
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateSystemScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(OrderStatus.Paid, (await db.Orders.SingleAsync(Token)).Status);
+        Assert.Equal("matched", (await db.Payments.SingleAsync(Token)).Reason);
+    }
+
+    [Fact]
     public async Task InsufficientWrongAccountAndMultipleCodesNeverSettle()
     {
         Order order = await PlaceAsync();
