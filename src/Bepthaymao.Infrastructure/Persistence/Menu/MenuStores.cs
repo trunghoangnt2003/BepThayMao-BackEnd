@@ -88,6 +88,29 @@ internal sealed class OrderStore(AppDbContext context) : IOrderStore
         context.Orders.IgnoreQueryFilters([AppDbContext.BranchScope]).Include(order => order.Items)
             .FirstOrDefaultAsync(order => order.Code == code, cancellationToken);
 
+    public async Task<(IReadOnlyList<Order> Items, int Total)> SearchAsync(OrderSearch search, int skip, int take,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<Order> query = context.Orders.AsNoTracking()
+            .Where(order => (search.BranchId == null || order.BranchId == search.BranchId) && (search.Status == null || order.Status == search.Status)
+                && (search.PaymentStatus == null
+                    || (search.PaymentStatus == PaymentStatus.Paid
+                        ? (order.PaymentStatus == PaymentStatus.Paid || order.PaymentStatus == PaymentStatus.LatePaid)
+                        : order.PaymentStatus == search.PaymentStatus))
+                && (search.CreatedFrom == null || order.CreatedAt >= search.CreatedFrom)
+                && (search.CreatedBefore == null || order.CreatedAt < search.CreatedBefore));
+        if (!string.IsNullOrWhiteSpace(search.Q))
+        {
+            string like = $"%{search.Q.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";
+            query = query.Where(order => EF.Functions.ILike(order.Code, like, "\\") || EF.Functions.ILike(order.CustomerPhone, like, "\\")
+                || EF.Functions.ILike(order.CustomerName, like, "\\"));
+        }
+        int total = await query.CountAsync(cancellationToken);
+        List<Order> items = await query.Include(order => order.Items).OrderByDescending(order => order.CreatedAt).ThenBy(order => order.Id)
+            .Skip(skip).Take(take).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<Order>> ListAsync(Guid? branchId, OrderStatus? status, PaymentStatus? paymentStatus, int page, int pageSize,
         CancellationToken cancellationToken) =>
         await context.Orders.AsNoTracking().Include(order => order.Items)

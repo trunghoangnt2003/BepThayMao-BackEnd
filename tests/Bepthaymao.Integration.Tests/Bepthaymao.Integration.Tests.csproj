@@ -3,6 +3,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Testcontainers" />
+    <PackageReference Include="ClosedXML" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.Redis" />
     <ProjectReference Include="../../src/Bepthaymao.Api/Bepthaymao.Api.csproj" />

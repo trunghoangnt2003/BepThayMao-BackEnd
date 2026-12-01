@@ -21,6 +21,8 @@ public interface IOrderStore
     /// <summary>Đơn đi qua filter BranchScope (Quản lý: cơ sở mình; Owner: mọi cơ sở của mình).</summary>
     Task<IReadOnlyList<Order>> ListAsync(Guid? branchId, OrderStatus? status, PaymentStatus? paymentStatus, int page, int pageSize,
         CancellationToken cancellationToken);
+    /// <summary>Một trang đơn qua filter BranchScope kèm tổng số dòng khớp bộ lọc (danh sách admin).</summary>
+    Task<(IReadOnlyList<Order> Items, int Total)> SearchAsync(OrderSearch search, int skip, int take, CancellationToken cancellationToken);
     /// <summary>Tên và tài khoản nhận tiền của cơ sở, đọc ngoài filter (cơ sở có thể đã tắt sau khi đặt).</summary>
     Task<IReadOnlyDictionary<Guid, OrderBranchInfo>> BranchesAsync(IEnumerable<Guid> branchIds, CancellationToken cancellationToken);
     /// <summary>Khóa advisory trong transaction đang mở (chống tạo đơn trùng, T-02-29): theo Idempotency-Key nếu có, rồi theo
@@ -41,6 +43,12 @@ public interface IPaymentQrService
 }
 
 public sealed record OrderItemDto(string DishName, long UnitPrice, int Quantity, long LineTotal);
+
+/// <summary>Bộ lọc danh sách đơn admin; mốc thời gian là UTC, <c>CreatedBefore</c> không bao gồm.</summary>
+public sealed record OrderSearch(Guid? BranchId, OrderStatus? Status, PaymentStatus? PaymentStatus,
+    DateTimeOffset? CreatedFrom, DateTimeOffset? CreatedBefore, string? Q);
+
+public sealed record OrderPageDto(IReadOnlyList<OrderDto> Items, int TotalCount);
 
 public sealed record OrderDto(Guid Id, string Code, Guid BranchId, string BranchName, OrderStatus Status, PaymentStatus PaymentStatus,
     bool IsNextDay, DateOnly DeliveryDate, double? DistanceKm, long ItemsTotal, DateTimeOffset ExpiresAt, bool LatePayment,
