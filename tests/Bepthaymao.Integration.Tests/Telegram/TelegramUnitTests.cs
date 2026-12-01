@@ -50,7 +50,8 @@ public sealed class TelegramUnitTests
     {
         TelegramKeyboard pending = TelegramOrderPresenter.KeyboardFor(OrderStatus.PendingPayment, _orderId)!;
 
-        Assert.Equal(["Hoàn thành", "Hủy"], pending.Rows[0].Select(button => button.Text));
+        Assert.Equal(["✅ Đã nhận tiền", "❌ Hủy đơn"], pending.Rows[0].Select(button => button.Text));
+        Assert.Equal([TelegramButtonStyle.Success, TelegramButtonStyle.Danger], pending.Rows[0].Select(button => button.Style));
         Assert.Equal(TelegramOrderAction.ConfirmPayment, TelegramCallbackData.Decode(pending.Rows[0][0].CallbackData)!.Action);
         Assert.Equal(TelegramOrderAction.CancelMenu, TelegramCallbackData.Decode(pending.Rows[0][1].CallbackData)!.Action);
         // Đã thanh toán hoặc kết thúc thì tin không còn nút (ADR-0020).
@@ -65,11 +66,34 @@ public sealed class TelegramUnitTests
         TelegramKeyboard withUrl = TelegramOrderPresenter.CancelReasonsKeyboard(_orderId, "https://admin.example/orders");
         TelegramKeyboard withoutUrl = TelegramOrderPresenter.CancelReasonsKeyboard(_orderId, null);
 
-        Assert.Equal(6, withUrl.Rows.Count);
-        Assert.Equal("https://admin.example/orders", withUrl.Rows[4][0].Url);
-        Assert.Null(withUrl.Rows[4][0].CallbackData);
-        Assert.Equal(5, withoutUrl.Rows.Count);
-        Assert.Equal(TelegramOrderAction.Back, TelegramCallbackData.Decode(withoutUrl.Rows[^1][0].CallbackData)!.Action);
+        // Lưới 2×2 lý do màu đỏ, mã 0..3 theo thứ tự; hàng cuối "Khác" (nếu có URL) + "Quay lại".
+        Assert.Equal(3, withUrl.Rows.Count);
+        TelegramButton[] reasons = [.. withUrl.Rows.Take(2).SelectMany(row => row)];
+        Assert.Equal([0, 1, 2, 3], reasons.Select(button => TelegramCallbackData.Decode(button.CallbackData)!.ReasonCode!.Value));
+        Assert.All(reasons, button => Assert.Equal(TelegramButtonStyle.Danger, button.Style));
+        Assert.Equal("https://admin.example/orders", withUrl.Rows[2][0].Url);
+        Assert.Null(withUrl.Rows[2][0].CallbackData);
+        Assert.Equal(TelegramOrderAction.Back, TelegramCallbackData.Decode(withUrl.Rows[2][1].CallbackData)!.Action);
+        Assert.Equal(3, withoutUrl.Rows.Count);
+        Assert.Equal(TelegramOrderAction.Back, TelegramCallbackData.Decode(Assert.Single(withoutUrl.Rows[^1]).CallbackData)!.Action);
+    }
+
+    [Fact]
+    public void BotApiPayloadCarriesButtonStyleOnlyWhenSet()
+    {
+        TelegramKeyboard keyboard = TelegramOrderPresenter.CancelReasonsKeyboard(_orderId, "https://admin.example/orders");
+
+        string json = JsonSerializer.Serialize(LiveTelegramSender.MessagePayload(-1001, null, "x", keyboard));
+        using JsonDocument doc = JsonDocument.Parse(json);
+        JsonElement rows = doc.RootElement.GetProperty("reply_markup").GetProperty("inline_keyboard");
+
+        Assert.Equal("danger", rows[0][0].GetProperty("style").GetString());
+        Assert.True(rows[0][0].TryGetProperty("callback_data", out _));
+        JsonElement other = rows[2][0];
+        Assert.Equal("https://admin.example/orders", other.GetProperty("url").GetString());
+        Assert.False(other.TryGetProperty("style", out _));
+        Assert.False(other.TryGetProperty("callback_data", out _));
+        Assert.False(rows[2][1].TryGetProperty("style", out _));
     }
 
     private static TelegramInbound? Parse(string json)
