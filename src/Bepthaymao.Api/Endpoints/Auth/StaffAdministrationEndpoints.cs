@@ -4,6 +4,7 @@ using Bepthaymao.Api.Security;
 using Bepthaymao.Application.Abstractions.Errors;
 using Bepthaymao.Application.Abstractions.Security;
 using Bepthaymao.Application.Auth;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bepthaymao.Api.Endpoints.Auth;
@@ -64,6 +65,22 @@ public static class StaffAdministrationEndpoints
             await staff.ResetPasswordAsync(Actor(actor), userId, request.Password ?? "", token);
             return TypedResults.NoContent();
         }).WithName("resetStaffPassword").WithSummary("Đặt lại mật khẩu một tài khoản cụ thể").WithDescription("Thu hồi JWT và refresh session cũ; không chọn tài khoản theo cơ sở.")
+            .ProducesOwnerProblems().ProducesProblem(400).ProducesProblem(404);
+        owner.MapDelete("/roles/{roleId:guid}", async Task<NoContent> (Guid roleId, [FromServices] ICurrentUser actor,
+            [FromServices] IStaffAdministration staff, CancellationToken token) =>
+        {
+            await staff.DeleteRoleAsync(Actor(actor), roleId, token);
+            return TypedResults.NoContent();
+        }).WithName("deleteStaffRole").WithSummary("Xóa vai trò tuỳ chỉnh (xóa mềm)")
+            .WithDescription("409 khi vai trò còn gán cho tài khoản; không xóa được Admin.")
+            .ProducesOwnerProblems().ProducesProblem(404).ProducesProblem(409);
+        owner.MapDelete("/staff/{userId:guid}", async Task<NoContent> (Guid userId, [FromServices] ICurrentUser actor,
+            [FromServices] IStaffAdministration staff, CancellationToken token) =>
+        {
+            await staff.DeleteAccountAsync(Actor(actor), userId, token);
+            return TypedResults.NoContent();
+        }).WithName("deleteStaffAccount").WithSummary("Xóa tài khoản (xóa mềm, thu hồi phiên)")
+            .WithDescription("Tài khoản ẩn khỏi danh sách, không đăng nhập được, tên đăng nhập được giải phóng; không xóa chủ chuỗi hay chính mình.")
             .ProducesOwnerProblems().ProducesProblem(400).ProducesProblem(404);
         return v1;
     }

@@ -6,7 +6,7 @@ using Npgsql;
 
 namespace Bepthaymao.Infrastructure.Persistence.Menu;
 
-internal sealed class CategoryCatalog(AppDbContext db) : ICategoryCatalog
+internal sealed class CategoryCatalog(AppDbContext db, TimeProvider clock) : ICategoryCatalog
 {
     public async Task<IReadOnlyList<MenuCategoryDto>> ListAsync(Guid? ownerId, CancellationToken cancellationToken)
     {
@@ -34,6 +34,17 @@ internal sealed class CategoryCatalog(AppDbContext db) : ICategoryCatalog
         category.Update(input.Name, input.SortOrder, input.IsActive);
         await SaveAsync(cancellationToken);
         return ToDto(category);
+    }
+
+    public async Task DeleteAsync(Guid ownerId, Guid categoryId, CancellationToken cancellationToken)
+    {
+        MenuCategory category = await db.MenuCategories.FirstOrDefaultAsync(value => value.Id == categoryId && value.OwnerId == ownerId, cancellationToken)
+            ?? throw new NotFoundException();
+        int dishes = await db.Dishes.CountAsync(dish => dish.OwnerId == ownerId && dish.CategoryId == categoryId && dish.DeletedAt == null, cancellationToken);
+        if (dishes > 0)
+            throw new ConflictException("category", $"Danh mục còn {dishes} món. Chuyển món sang danh mục khác trước khi xóa.");
+        category.Delete(clock.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task SaveAsync(CancellationToken cancellationToken)

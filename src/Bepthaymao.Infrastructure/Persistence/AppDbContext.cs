@@ -58,6 +58,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
     public DbSet<TelegramMessage> TelegramMessages => Set<TelegramMessage>();
     public const string BranchScope = "BranchScope";
+    /// <summary>Bộ lọc bỏ danh mục và vai trò đã xóa mềm.</summary>
+    public const string NotDeleted = "NotDeleted";
 
     // Owner là superadmin trên cơ sở của mình (spec FR-003a): thấy bản ghi của mọi cơ sở có Branch.OwnerId trùng claim,
     // không thấy cơ sở của Owner khác. Quản lý chỉ thấy cơ sở trong claim branch_id.
@@ -153,8 +155,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             role.Property(value => value.Name).HasMaxLength(60);
             role.Property(value => value.NormalizedName).HasMaxLength(120);
             role.Property(value => value.DefaultKind).HasMaxLength(20);
-            role.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique();
+            // Tên chỉ duy nhất trong các vai trò còn dùng; DefaultKind giữ duy nhất cả khi đã xóa để seed không tạo lại.
+            role.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique().HasFilter("deleted_at IS NULL");
             role.HasIndex(value => new { value.OwnerId, value.DefaultKind }).IsUnique();
+            role.HasQueryFilter(NotDeleted, value => value.DeletedAt == null);
             role.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<StaffBranchAssignment>(assignment =>
@@ -183,8 +187,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             category.Property(value => value.Name).HasMaxLength(60);
             category.Property(value => value.NormalizedName).HasMaxLength(120);
             category.Property(value => value.LegacyCategory).HasConversion<string>().HasMaxLength(20);
-            category.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique();
+            // Tên chỉ duy nhất trong danh mục còn dùng; LegacyCategory giữ duy nhất cả khi đã xóa để seed không tạo lại.
+            category.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique().HasFilter("deleted_at IS NULL");
             category.HasIndex(value => new { value.OwnerId, value.LegacyCategory }).IsUnique();
+            category.HasQueryFilter(NotDeleted, value => value.DeletedAt == null);
             category.HasIndex(value => new { value.OwnerId, value.IsAddon }).IsUnique().HasFilter("is_addon = true");
             category.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
         });

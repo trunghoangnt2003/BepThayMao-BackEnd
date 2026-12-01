@@ -138,6 +138,10 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         new("GET", "/owner/menu/categories", true, false, 200),
         new("POST", "/owner/menu/categories", true, false, 201),
         new("PUT", "/owner/menu/categories/{categoryId}", true, false, 404),
+        // Xóa mềm: tài nguyên không có ở đây nên Owner nhận 404, quản lý vẫn bị chặn 403 trước đó.
+        new("DELETE", "/owner/menu/categories/{categoryId}", true, false, 404),
+        new("DELETE", "/owner/roles/{roleId}", true, false, 404),
+        new("DELETE", "/owner/staff/{userId}", true, false, 404),
         // Danh sách admin chuẩn (ADR-0023): /page và /export cùng quyền với danh sách gốc.
         new("GET", "/owner/branches/page", true, false, 200),
         new("GET", "/owner/branches/export", true, false, 200),

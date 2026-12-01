@@ -8,4 +8,6 @@ public interface ICategoryCatalog
     Task<IReadOnlyList<MenuCategoryDto>> ListAsync(Guid? ownerId, CancellationToken cancellationToken);
     Task<MenuCategoryDto> CreateAsync(Guid ownerId, CategoryInput input, CancellationToken cancellationToken);
     Task<MenuCategoryDto> UpdateAsync(Guid ownerId, Guid categoryId, CategoryInput input, CancellationToken cancellationToken);
+    /// <summary>Xóa mềm; 409 khi còn món đang dùng, 400 với nhóm đồ ăn kèm.</summary>
+    Task DeleteAsync(Guid ownerId, Guid categoryId, CancellationToken cancellationToken);
 }

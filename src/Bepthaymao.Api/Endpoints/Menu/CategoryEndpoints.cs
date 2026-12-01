@@ -3,6 +3,7 @@ using Bepthaymao.Api.Security;
 using Bepthaymao.Application.Abstractions.Errors;
 using Bepthaymao.Application.Abstractions.Security;
 using Bepthaymao.Application.Menu;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bepthaymao.Api.Endpoints.Menu;
@@ -33,6 +34,14 @@ public static class CategoryEndpoints
             [FromServices] ICategoryCatalog categories, CancellationToken token) =>
             TypedResults.Ok(await categories.UpdateAsync(actor.OwnerId ?? throw new ForbiddenException(), categoryId, new(input.Name, input.SortOrder, input.IsActive), token)))
             .WithName("updateOwnerCategory").WithSummary("Sửa tên, thứ tự hoặc hiển thị danh mục").WithDescription("Không đổi chức năng nhóm ăn kèm khi đổi tên; không cho ẩn nhóm đặc biệt.")
+            .ProducesOwnerProblems().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
+        owner.MapDelete("/{categoryId:guid}", async Task<NoContent> (Guid categoryId, [FromServices] ICurrentUser actor,
+            [FromServices] ICategoryCatalog categories, CancellationToken token) =>
+        {
+            await categories.DeleteAsync(actor.OwnerId ?? throw new ForbiddenException(), categoryId, token);
+            return TypedResults.NoContent();
+        }).WithName("deleteOwnerCategory").WithSummary("Xóa danh mục (xóa mềm)")
+            .WithDescription("409 khi còn món thuộc danh mục; 400 với nhóm đồ ăn kèm.")
             .ProducesOwnerProblems().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
         return v1;
     }

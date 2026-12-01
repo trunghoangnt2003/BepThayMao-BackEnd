@@ -13,4 +13,6 @@ public sealed class AppUser : IdentityUser<Guid>
     public Guid? OwnerId { get; set; }
     public Guid? BranchId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Xóa mềm: tài khoản ẩn khỏi danh sách, không đăng nhập được; lịch sử thao tác vẫn trỏ được.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }

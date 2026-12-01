@@ -15,6 +15,8 @@ public sealed class MenuCategory
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; }
     public DishCategory? LegacyCategory { get; private set; }
+    /// <summary>Xóa mềm: giữ dòng để danh mục mặc định không bị tạo lại và lịch sử còn tham chiếu.</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
 
     public static MenuCategory Create(Guid id, Guid ownerId, string name, bool isAddon, int sortOrder, DishCategory? legacyCategory = null)
     {
@@ -22,6 +24,13 @@ public sealed class MenuCategory
         MenuCategory category = new() { Id = id, OwnerId = ownerId, IsAddon = isAddon, LegacyCategory = legacyCategory };
         category.Update(name, sortOrder, true);
         return category;
+    }
+
+    public void Delete(DateTimeOffset at)
+    {
+        if (IsAddon) throw new DomainRuleException("category", "Không thể xóa nhóm đồ ăn kèm.");
+        DeletedAt ??= at.ToUniversalTime();
+        IsActive = false;
     }
 
     public void Update(string name, int sortOrder, bool isActive)

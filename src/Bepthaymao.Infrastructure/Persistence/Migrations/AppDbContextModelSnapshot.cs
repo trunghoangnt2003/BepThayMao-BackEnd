@@ -435,6 +435,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -485,7 +489,8 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId", "NormalizedName")
                         .IsUnique()
-                        .HasDatabaseName("ix_menu_categories_owner_id_normalized_name");
+                        .HasDatabaseName("ix_menu_categories_owner_id_normalized_name")
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("menu_categories", (string)null);
                 });
@@ -1166,6 +1171,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("default_kind");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -1196,7 +1205,8 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId", "NormalizedName")
                         .IsUnique()
-                        .HasDatabaseName("ix_staff_roles_owner_id_normalized_name");
+                        .HasDatabaseName("ix_staff_roles_owner_id_normalized_name")
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("staff_roles", (string)null);
                 });
@@ -1384,6 +1394,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()

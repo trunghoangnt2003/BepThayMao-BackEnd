@@ -39,7 +39,7 @@ internal sealed class StaffAdministration(AppDbContext db, UserManager<AppUser> 
         if (!actor.IsAdmin && role is not null)
         {
             List<StaffAccountDto> affected = [.. (await AccountsAsync(actorId, cancellationToken)).Where(account => account.RoleId == role.Id)];
-            int count = await db.Users.CountAsync(user => user.StaffRoleId == role.Id, cancellationToken);
+            int count = await db.Users.CountAsync(user => user.StaffRoleId == role.Id && user.DeletedAt == null, cancellationToken);
             if (count != affected.Count) throw new ForbiddenException();
         }
         object before = role is null ? new { } : new { role.Name, role.Permissions };
@@ -53,7 +53,7 @@ internal sealed class StaffAdministration(AppDbContext db, UserManager<AppUser> 
                 .ExecuteUpdateAsync(update => update.SetProperty(user => user.AccessVersion, user => user.AccessVersion + 1), token);
             // Permissions are also resolved from the current role on every request and before realtime/Telegram delivery.
         }, cancellationToken);
-        return new(role!.Id, role.Name, role.Permissions, false, await db.Users.CountAsync(user => user.StaffRoleId == role.Id, cancellationToken));
+        return new(role!.Id, role.Name, role.Permissions, false, await db.Users.CountAsync(user => user.StaffRoleId == role.Id && user.DeletedAt == null, cancellationToken));
     }
 
     public async Task<IReadOnlyList<StaffAccountDto>> AccountsAsync(Guid actorId, CancellationToken cancellationToken)
@@ -143,6 +143,48 @@ internal sealed class StaffAdministration(AppDbContext db, UserManager<AppUser> 
             [.. actor.Branches.Where(branch => input.BranchIds.Contains(branch.Id))], user.IsActive, false);
     }
 
+    public async Task DeleteRoleAsync(Guid actorId, Guid roleId, CancellationToken cancellationToken)
+    {
+        StaffAccessDto actor = await AuthorizeAsync(actorId, ["roles.manage"], cancellationToken);
+        if (roleId == Guid.Empty) throw new ForbiddenException();
+        StaffRole role = await db.StaffRoles.SingleOrDefaultAsync(value => value.Id == roleId && value.OwnerId == actor.OwnerId, cancellationToken)
+            ?? throw new NotFoundException();
+        List<AppUser> accounts = await OwnedAccountsAsync(actor.OwnerId, cancellationToken);
+        // Quản lý cũ chưa gán vai trò được tính là vai trò mặc định "manager".
+        int assigned = accounts.Count(user => user.OwnerId == null
+            && (user.StaffRoleId == role.Id || (user.StaffRoleId == null && user.BranchId != null && role.DefaultKind == "manager")));
+        if (assigned > 0)
+            throw new ConflictException("role", $"Vai trò đang gán cho {assigned} tài khoản. Đổi vai trò của các tài khoản đó trước khi xóa.");
+        await ((IUnitOfWork)db).ExecuteInTransactionAsync(async token =>
+        {
+            role.Delete(clock.GetUtcNow());
+            Audit(actor, actorId, role.Id, "role.delete", new { role.Name, role.Permissions }, new { Deleted = true });
+            await SaveAsync(token);
+        }, cancellationToken);
+    }
+
+    public async Task DeleteAccountAsync(Guid actorId, Guid userId, CancellationToken cancellationToken)
+    {
+        StaffAccessDto actor = await AuthorizeAsync(actorId, ["accounts.manage"], cancellationToken);
+        if (userId == actorId) throw Invalid("account", "Không thể tự xóa tài khoản đang đăng nhập.");
+        AppUser user = await TargetAsync(actor, userId, cancellationToken);
+        object before = new { user.UserName, user.DisplayName, user.StaffRoleId, user.IsActive };
+        await ((IUnitOfWork)db).ExecuteInTransactionAsync(async token =>
+        {
+            user.DeletedAt = clock.GetUtcNow();
+            user.IsActive = false;
+            user.IsPrimaryManager = false;
+            // Giải phóng tên đăng nhập để tạo lại được; tên hiển thị giữ nguyên cho lịch sử.
+            user.UserName = $"deleted.{user.Id:N}";
+            user.AccessVersion++;
+            Check(await users.UpdateAsync(user));
+            await db.StaffBranchAssignments.Where(value => value.UserId == user.Id).ExecuteDeleteAsync(token);
+            await refreshTokens.RevokeAllForUserAsync(user.Id, token);
+            Audit(actor, actorId, user.Id, "account.delete", before, new { Deleted = true, SessionsRevoked = true });
+            await SaveAsync(token);
+        }, cancellationToken);
+    }
+
     public async Task ResetPasswordAsync(Guid actorId, Guid userId, string password, CancellationToken cancellationToken)
     {
         StaffAccessDto actor = await AuthorizeAsync(actorId, ["accounts.manage"], cancellationToken);
@@ -185,7 +227,8 @@ internal sealed class StaffAdministration(AppDbContext db, UserManager<AppUser> 
     private async Task<List<AppUser>> OwnedAccountsAsync(Guid ownerId, CancellationToken token)
     {
         List<Guid> branches = await db.Branches.IgnoreQueryFilters().Where(branch => branch.OwnerId == ownerId).Select(branch => branch.Id).ToListAsync(token);
-        return await db.Users.Where(user => user.OwnerId == ownerId || user.StaffOwnerId == ownerId || (user.BranchId != null && branches.Contains(user.BranchId.Value)))
+        return await db.Users.Where(user => user.DeletedAt == null
+                && (user.OwnerId == ownerId || user.StaffOwnerId == ownerId || (user.BranchId != null && branches.Contains(user.BranchId.Value))))
             .OrderBy(user => user.UserName).ToListAsync(token);
     }
 

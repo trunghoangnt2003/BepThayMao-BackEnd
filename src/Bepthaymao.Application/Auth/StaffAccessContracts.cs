@@ -27,6 +27,10 @@ public interface IStaffAdministration
     Task<IReadOnlyList<StaffAccountDto>> AccountsAsync(Guid actorId, CancellationToken cancellationToken);
     Task<StaffAccountDto> CreateAsync(Guid actorId, CreateStaffInput input, CancellationToken cancellationToken);
     Task<StaffAccountDto> UpdateAsync(Guid actorId, Guid userId, UpdateStaffInput input, CancellationToken cancellationToken);
+    /// <summary>Xóa mềm vai trò; 409 khi còn tài khoản dùng, 403 với Admin.</summary>
+    Task DeleteRoleAsync(Guid actorId, Guid roleId, CancellationToken cancellationToken);
+    /// <summary>Xóa mềm tài khoản: khóa, thu hồi phiên, giải phóng tên đăng nhập; không xóa chủ chuỗi hay chính mình.</summary>
+    Task DeleteAccountAsync(Guid actorId, Guid userId, CancellationToken cancellationToken);
     Task ResetPasswordAsync(Guid actorId, Guid userId, string password, CancellationToken cancellationToken);
 }
 

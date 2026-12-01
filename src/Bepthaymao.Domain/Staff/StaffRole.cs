@@ -12,6 +12,10 @@ public sealed class StaffRole
     public string NormalizedName { get; private set; } = "";
     public string? DefaultKind { get; private set; }
     public string[] Permissions { get; private set; } = [];
+    /// <summary>Xóa mềm: giữ dòng để vai trò mặc định không bị tạo lại.</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public void Delete(DateTimeOffset at) => DeletedAt ??= at.ToUniversalTime();
 
     public static StaffRole Create(Guid ownerId, string name, IReadOnlyList<string> permissions, string? defaultKind = null)
     {

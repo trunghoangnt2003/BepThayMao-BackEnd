@@ -56,9 +56,9 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
         "getMyStaffAccess" => "",
         "getPermissionCatalog" => "roles.manage",
         "listStaffRoles" => "roles.manage|accounts.read",
-        "createStaffRole" or "updateStaffRole" => "roles.manage",
+        "createStaffRole" or "updateStaffRole" or "deleteStaffRole" => "roles.manage",
         "listStaffAccounts" => "accounts.read",
-        "createStaffAccount" or "updateStaffAccount" or "resetStaffPassword" => "accounts.manage",
+        "createStaffAccount" or "updateStaffAccount" or "resetStaffPassword" or "deleteStaffAccount" => "accounts.manage",
         "listManagerOrders" or "listOwnerOrders" or "listManagerNotifications" or "listOwnerNotifications" => "orders.read",
         "changeOrderStatus" or "changeOwnerOrderStatus" => "orders.process|orders.cancel",
         "getOwnerOverview" or "getManagerOverview" or "listOwnerPayments" or "listManagerPayments" => "reports.read",
@@ -69,7 +69,7 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
         "listManagerDishes" or "listOwnerBranchDishes" => "stock.read",
         "setManagerDishAvailability" or "setOwnerDishAvailability" => "stock.update",
         "listOwnerDishes" or "createOwnerDish" or "updateOwnerDish" or "deleteOwnerDish" or "presignMediaUpload"
-            or "listOwnerCategories" or "createOwnerCategory" or "updateOwnerCategory" => "menu.manage",
+            or "listOwnerCategories" or "createOwnerCategory" or "updateOwnerCategory" or "deleteOwnerCategory" => "menu.manage",
         "listOwnerBanners" or "createOwnerBanner" or "updateOwnerBanner" or "deleteOwnerBanner" or "updateOwnerAbout"
             or "getOwnerLegal" or "updateOwnerLegal" or "updateOwnerPolicy" => "content.manage",
         "createTelegramLinkCode" or "getMyTelegramLink" or "unlinkMyTelegram" => "telegram.self",
