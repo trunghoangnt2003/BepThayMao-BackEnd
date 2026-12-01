@@ -195,7 +195,7 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         Order order = await PendingOrderAsync();
 
         await SendAsync(Click(order, TelegramOrderAction.CancelMenu));
-        Assert.Contains(Assert.Single(Recorder().Edits).Keyboard!.Rows, row => row.Any(b => b.Text == "Hết món"));
+        Assert.Contains(Assert.Single(Recorder().Edits).Keyboard!.Rows, row => row.Any(b => TelegramCallbackData.Decode(b.CallbackData) is { Action: TelegramOrderAction.Cancel, ReasonCode: (int)CancelReasonCode.OutOfStock }));
         await SendAsync(Click(order, TelegramOrderAction.Cancel, reason: 0));
 
         Assert.Equal(OrderStatus.Cancelled, (await ReloadAsync(order)).Status);
@@ -308,7 +308,7 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
 
         await SendAsync(Click(order, TelegramOrderAction.CancelMenu));
         TelegramEditedMessage edit = Assert.Single(Recorder().Edits);
-        Assert.Contains(edit.Keyboard!.Rows, row => row.Any(b => b.Text == "Hết món"));
+        Assert.Contains(edit.Keyboard!.Rows, row => row.Any(b => TelegramCallbackData.Decode(b.CallbackData) is { Action: TelegramOrderAction.Cancel, ReasonCode: (int)CancelReasonCode.OutOfStock }));
         Assert.Equal(OrderStatus.Paid, (await ReloadAsync(order)).Status);
     }
 
