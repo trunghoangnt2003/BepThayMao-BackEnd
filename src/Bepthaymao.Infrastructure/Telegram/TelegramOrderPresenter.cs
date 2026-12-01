@@ -8,12 +8,14 @@ public static class TelegramOrderPresenter
 {
     private static readonly TimeSpan _vietnamOffset = TimeSpan.FromHours(7);
 
+    /// <summary>
+    /// Chỉ đơn chờ thanh toán có nút: "Hoàn thành" (xác nhận đã nhận tiền) và "Hủy". Khi đơn đã thanh toán hoặc kết thúc, tin
+    /// không còn nút; nhận, chuẩn bị, giao làm trên Web Admin (ADR-0020).
+    /// </summary>
     public static TelegramKeyboard? KeyboardFor(OrderStatus status, Guid orderId) => status switch
     {
-        OrderStatus.Paid => TelegramKeyboard.Row(
-            new TelegramButton("Nhận đơn", TelegramCallbackData.Encode(TelegramOrderAction.Accept, orderId)),
-            new TelegramButton("Hủy", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId))),
-        OrderStatus.Accepted => TelegramKeyboard.Row(
+        OrderStatus.PendingPayment => TelegramKeyboard.Row(
+            new TelegramButton("Hoàn thành", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId)),
             new TelegramButton("Hủy", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId))),
         _ => null
     };
@@ -41,7 +43,10 @@ public static class TelegramOrderPresenter
         string actor = string.IsNullOrWhiteSpace(actorName) ? "nhân viên" : Escape(actorName);
         return order.Status switch
         {
-            OrderStatus.Paid => "Trạng thái: Chờ nhận",
+            OrderStatus.PendingPayment => $"Trạng thái: Chờ thanh toán (hạn {Format(order.ExpiresAt)})",
+            OrderStatus.Paid => $"Trạng thái: Đã thanh toán lúc {Format(order.PaidAt)}, chờ nhận",
+            OrderStatus.Cancelled when order.CancellationKind == CancellationKind.Expired => "Trạng thái: Hết hạn thanh toán",
+            OrderStatus.Cancelled when order.CancellationKind == CancellationKind.ByCustomer => "Trạng thái: Khách đã hủy",
             OrderStatus.Accepted => $"Nhận bởi {actor} lúc {Format(order.AcceptedAt)}",
             OrderStatus.Preparing => "Trạng thái: Đang chuẩn bị",
             OrderStatus.Delivering => "Trạng thái: Đang giao",
@@ -53,7 +58,8 @@ public static class TelegramOrderPresenter
 
     public static string StatusLabel(OrderStatus status) => status switch
     {
-        OrderStatus.Paid => "Chờ nhận",
+        OrderStatus.PendingPayment => "Chờ thanh toán",
+        OrderStatus.Paid => "Đã thanh toán, chờ nhận",
         OrderStatus.Accepted => "Đã nhận",
         OrderStatus.Preparing => "Đang chuẩn bị",
         OrderStatus.Delivering => "Đang giao",

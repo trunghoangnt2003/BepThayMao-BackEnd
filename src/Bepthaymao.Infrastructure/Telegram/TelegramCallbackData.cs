@@ -7,7 +7,8 @@ public enum TelegramOrderAction
     Accept,
     CancelMenu,
     Cancel,
-    Back
+    Back,
+    ConfirmPayment
 }
 
 /// <param name="Action">Hành động của nút.</param>
@@ -16,7 +17,7 @@ public enum TelegramOrderAction
 public sealed record TelegramCallback(TelegramOrderAction Action, Guid OrderId, int? ReasonCode = null);
 
 /// <summary>
-/// Mã hóa <c>callback_data</c> (tối đa 64 byte): <c>a:id</c>, <c>c:id</c>, <c>x:id:mã</c>, <c>b:id</c>,
+/// Mã hóa <c>callback_data</c> (tối đa 64 byte): <c>a:id</c>, <c>c:id</c>, <c>x:id:mã</c>, <c>b:id</c>, <c>p:id</c>,
 /// với id là Guid dạng base64url 22 ký tự. Backend không tin dữ liệu này, chỉ dùng để tìm đơn rồi kiểm quyền lại.
 /// </summary>
 public static class TelegramCallbackData
@@ -28,6 +29,7 @@ public static class TelegramCallbackData
         TelegramOrderAction.Accept => "a:" + EncodeId(orderId),
         TelegramOrderAction.CancelMenu => "c:" + EncodeId(orderId),
         TelegramOrderAction.Back => "b:" + EncodeId(orderId),
+        TelegramOrderAction.ConfirmPayment => "p:" + EncodeId(orderId),
         TelegramOrderAction.Cancel when reasonCode is >= 0 and <= MaxReasonCode =>
             "x:" + EncodeId(orderId) + ":" + reasonCode.Value.ToString(CultureInfo.InvariantCulture),
         _ => throw new ArgumentException("Hành động callback không hợp lệ.", nameof(action))
@@ -43,6 +45,7 @@ public static class TelegramCallbackData
             ('a', 2) => new(TelegramOrderAction.Accept, orderId),
             ('c', 2) => new(TelegramOrderAction.CancelMenu, orderId),
             ('b', 2) => new(TelegramOrderAction.Back, orderId),
+            ('p', 2) => new(TelegramOrderAction.ConfirmPayment, orderId),
             ('x', 3) when int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int code) && code <= MaxReasonCode =>
                 new(TelegramOrderAction.Cancel, orderId, code),
             _ => null

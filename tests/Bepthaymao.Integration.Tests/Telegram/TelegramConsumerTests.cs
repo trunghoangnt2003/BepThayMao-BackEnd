@@ -59,6 +59,23 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         return order;
     }
 
+    private async Task<Order> PendingOrderAsync()
+    {
+        Order order = await _world.PlaceAsync();
+        using IServiceScope scope = _world.OpenScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.TelegramMessages.Add(new TelegramMessage { Id = Guid.CreateVersion7(), OrderId = order.Id, ChatId = _groupA, MessageId = 77, SentAt = _world.Clock.GetUtcNow() });
+        await db.SaveChangesAsync(Token);
+        return order;
+    }
+
+    private async Task<List<Bepthaymao.Domain.Payments.Payment>> PaymentsAsync(Order order)
+    {
+        using IServiceScope scope = _world.OpenScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Payments.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.OrderId == order.Id).ToListAsync(Token);
+    }
+
     private async Task SendAsync(TelegramInbound inbound)
     {
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(new
@@ -112,7 +129,7 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         Assert.Equal(await UserIdAsync("manager-a"), audit.ActorUserId);
         Assert.Equal("Đã nhận đơn.", LastAnswer());
         TelegramEditedMessage edit = Assert.Single(Recorder().Edits, e => e.ChatId == _groupA);
-        Assert.Equal(["Hủy"], edit.Keyboard!.Rows[0].Select(b => b.Text));
+        Assert.Null(edit.Keyboard);
     }
 
     [Fact]
@@ -128,6 +145,60 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         Assert.Equal(CancelReasonCode.OutOfStock, saved.CancelReasonCode);
         OrderStatusChange audit = Assert.Single(await AuditAsync(order));
         Assert.Equal((StatusChangeSource.Telegram, CancelReasonCode.OutOfStock), (audit.Source, audit.ReasonCode));
+        Assert.Equal("Đã hủy đơn.", LastAnswer());
+    }
+
+    [Fact]
+    public async Task ManagerCompleteButtonConfirmsPaymentManuallyAndRemovesButtons()
+    {
+        await LinkAsync("manager-a", _managerTelegramId);
+        Order order = await PendingOrderAsync();
+
+        await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment));
+
+        Assert.Equal(OrderStatus.Paid, (await ReloadAsync(order)).Status);
+        Bepthaymao.Domain.Payments.Payment payment = Assert.Single(await PaymentsAsync(order));
+        Assert.Equal(("MANUAL", (Guid?)await UserIdAsync("manager-a")), (payment.Method, payment.ConfirmedByUserId));
+        Assert.Equal("Đã xác nhận khách đã thanh toán.", LastAnswer());
+        Assert.Null(Assert.Single(Recorder().Edits, e => e.ChatId == _groupA).Keyboard);
+    }
+
+    [Fact]
+    public async Task CompleteButtonOnAlreadyPaidOrderIsConflictAndRecordsNoPayment()
+    {
+        await LinkAsync("owner-a", _ownerTelegramId);
+        Order order = await PaidOrderAsync();
+
+        await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment, _ownerTelegramId));
+
+        Assert.Empty(await PaymentsAsync(order));
+        Assert.Contains("trạng thái: Đã thanh toán", LastAnswer(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ManagerOfAnotherBranchCannotConfirmPayment()
+    {
+        await LinkAsync("manager-b", _managerTelegramId);
+        Order order = await PendingOrderAsync();
+
+        await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment));
+
+        Assert.Equal(OrderStatus.PendingPayment, (await ReloadAsync(order)).Status);
+        Assert.Empty(await PaymentsAsync(order));
+        Assert.Equal("Bạn không có quyền với đơn này.", LastAnswer());
+    }
+
+    [Fact]
+    public async Task PendingOrderCanBeCancelledFromTelegramWithReason()
+    {
+        await LinkAsync("manager-a", _managerTelegramId);
+        Order order = await PendingOrderAsync();
+
+        await SendAsync(Click(order, TelegramOrderAction.CancelMenu));
+        Assert.Contains(Assert.Single(Recorder().Edits).Keyboard!.Rows, row => row.Any(b => b.Text == "Hết món"));
+        await SendAsync(Click(order, TelegramOrderAction.Cancel, reason: 0));
+
+        Assert.Equal(OrderStatus.Cancelled, (await ReloadAsync(order)).Status);
         Assert.Equal("Đã hủy đơn.", LastAnswer());
     }
 

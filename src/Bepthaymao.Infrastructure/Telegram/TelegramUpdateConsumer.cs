@@ -4,6 +4,7 @@ using Bepthaymao.Application.Abstractions.Messaging;
 using Bepthaymao.Application.Auth;
 using Bepthaymao.Application.Orders;
 using Bepthaymao.Application.Orders.ChangeOrderStatus;
+using Bepthaymao.Application.Payments;
 using Bepthaymao.Domain.Branches;
 using Bepthaymao.Domain.Orders;
 using Bepthaymao.Domain.Telegram;
@@ -18,7 +19,7 @@ using RabbitMQ.Client;
 namespace Bepthaymao.Infrastructure.Telegram;
 
 /// <summary>
-/// Tiêu thụ <c>telegram-in.q</c>: nút Nhận/Hủy, liên kết tài khoản bằng mã, group chờ liên kết và group nâng cấp.
+/// Tiêu thụ <c>telegram-in.q</c>: nút Hoàn thành (xác nhận đã nhận tiền)/Hủy, nút Nhận của tin cũ, liên kết tài khoản bằng mã, group chờ liên kết và group nâng cấp.
 /// Mọi quyết định quyền nằm ở backend; <c>callback_data</c> chỉ dùng để tìm đơn.
 /// </summary>
 public sealed class TelegramUpdateConsumer(
@@ -27,6 +28,7 @@ public sealed class TelegramUpdateConsumer(
     IUserAuthenticator authenticator,
     UserManager<AppUser> users,
     ICommandHandler<ChangeOrderStatusCommand, OrderDto> changeStatus,
+    IPaymentOperations payments,
     DelegatedCurrentUser actor,
     TelegramLinkService links,
     TelegramOrderMessenger messenger,
@@ -165,13 +167,19 @@ public sealed class TelegramUpdateConsumer(
                 await changeStatus.Handle(new ChangeOrderStatusCommand(order.Id, OrderStatus.Accepted, null, null, StatusChangeSource.Telegram), token);
                 await RefreshSafelyAsync(order.Id, token);
                 return "Đã nhận đơn.";
+            case TelegramOrderAction.ConfirmPayment:
+                // Chỉ đơn còn chờ thanh toán; đơn đã trả, đã hủy hay hết hạn thì báo đã xử lý và sửa lại tin.
+                if (order.Status != OrderStatus.PendingPayment) throw new ConflictException("status", "Đơn không còn chờ thanh toán.");
+                await payments.ConfirmAsync(order.Id, "Xác nhận qua Telegram", token);
+                await RefreshSafelyAsync(order.Id, token);
+                return "Đã xác nhận khách đã thanh toán.";
             case TelegramOrderAction.Cancel:
                 await changeStatus.Handle(new ChangeOrderStatusCommand(order.Id, OrderStatus.Cancelled,
                     (CancelReasonCode)callback.ReasonCode!.Value, null, StatusChangeSource.Telegram), token);
                 await RefreshSafelyAsync(order.Id, token);
                 return "Đã hủy đơn.";
             case TelegramOrderAction.CancelMenu:
-                if (order.Status is not (OrderStatus.Paid or OrderStatus.Accepted)) throw new ConflictException("status", "Đơn không còn hủy được.");
+                if (order.Status is not (OrderStatus.PendingPayment or OrderStatus.Paid or OrderStatus.Accepted)) throw new ConflictException("status", "Đơn không còn hủy được.");
                 await messenger.ShowCancelMenuAsync(order, branch, update.ChatId, update.MessageId, token);
                 return null;
             default:

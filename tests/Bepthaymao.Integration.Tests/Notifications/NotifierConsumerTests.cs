@@ -31,6 +31,7 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
 
         public List<TelegramKeyboard?> Keyboards { get; } = [];
         public List<(long ChatId, long MessageId, string Html)> Edits { get; } = [];
+        public List<TelegramKeyboard?> EditKeyboards { get; } = [];
 
         public Task<long> SendWithKeyboardAsync(long chatId, string htmlText, TelegramKeyboard? keyboard, CancellationToken cancellationToken)
         {
@@ -44,6 +45,7 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         {
             if (failure is not null) throw failure;
             Edits.Add((chatId, messageId, htmlText));
+            EditKeyboards.Add(keyboard);
             return Task.CompletedTask;
         }
 
@@ -87,7 +89,7 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
     }
 
     [Fact]
-    public async Task PaidEventSendsAcceptCancelKeyboardAndStoresMessageId()
+    public async Task PaidEventWithoutCardSendsCardWithoutButtonsAndStoresMessageId()
     {
         await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
         Order order = await NotificationWorld.PlacePaidAsync(_world);
@@ -95,12 +97,87 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
 
         await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.paid", new { orderId = order.Id }));
 
-        TelegramKeyboard keyboard = Assert.Single(sender.Keyboards)!;
-        Assert.Equal(["Nhận đơn", "Hủy"], keyboard.Rows[0].Select(b => b.Text));
+        Assert.Null(Assert.Single(sender.Keyboards));
+        Assert.Contains("Đã thanh toán", Assert.Single(sender.Sent).Html, StringComparison.Ordinal);
         using IServiceScope scope = _world.OpenScope();
         Bepthaymao.Domain.Telegram.TelegramMessage stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
             .TelegramMessages.AsNoTracking().SingleAsync(m => m.OrderId == order.Id, Token);
         Assert.Equal((NotificationWorld.ChatId, 501L), (stored.ChatId, stored.MessageId));
+    }
+
+    [Fact]
+    public async Task CreatedEventSendsPendingCardWithCompleteAndCancelButtons()
+    {
+        await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
+        Order order = await _world.PlaceAsync();
+        StubSender sender = new();
+
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.created", new { orderId = order.Id }));
+
+        TelegramKeyboard keyboard = Assert.Single(sender.Keyboards)!;
+        Assert.Equal(["Hoàn thành", "Hủy"], keyboard.Rows[0].Select(b => b.Text));
+        Assert.Contains("Chờ thanh toán", Assert.Single(sender.Sent).Html, StringComparison.Ordinal);
+        using IServiceScope scope = _world.OpenScope();
+        Bepthaymao.Domain.Telegram.TelegramMessage stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .TelegramMessages.AsNoTracking().SingleAsync(m => m.OrderId == order.Id, Token);
+        Assert.Equal(501L, stored.MessageId);
+    }
+
+    [Fact]
+    public async Task PaymentAfterPendingCardRemovesButtonsAndSendsNewPaidNotice()
+    {
+        await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
+        Order order = await _world.PlaceAsync();
+        StubSender sender = new();
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.created", new { orderId = order.Id }));
+        using (IServiceScope scope = _world.OpenScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Order tracked = await db.Orders.SingleAsync(o => o.Id == order.Id, Token);
+            Assert.True(tracked.ReceivePayment(tracked.ItemsTotal, _world.Clock.GetUtcNow(), _world.Clock.GetUtcNow()));
+            await db.SaveChangesAsync(Token);
+        }
+
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.paid", new { orderId = order.Id, method = "QR_SEPAY" }));
+
+        (long chatId, long messageId, string edited) = Assert.Single(sender.Edits);
+        Assert.Equal((NotificationWorld.ChatId, 501L), (chatId, messageId));
+        Assert.Null(Assert.Single(sender.EditKeyboards));
+        Assert.Contains("Đã thanh toán", edited, StringComparison.Ordinal);
+        Assert.Equal(2, sender.Sent.Count);
+        Assert.Contains("KHÁCH ĐÃ THANH TOÁN", sender.Sent[1].Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("thủ công", sender.Sent[1].Html, StringComparison.Ordinal);
+        Assert.Single(sender.Keyboards); // tin báo đã thanh toán gửi không kèm nút
+        Assert.Equal(2, (await NotificationsAsync(order.Id)).Count);
+    }
+
+    [Fact]
+    public async Task CreatedEventForAlreadyPaidOrderSendsNothing()
+    {
+        await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
+        Order order = await NotificationWorld.PlacePaidAsync(_world);
+        StubSender sender = new();
+
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.created", new { orderId = order.Id }));
+
+        Assert.Empty(sender.Sent);
+        Assert.Empty(await NotificationsAsync(order.Id));
+    }
+
+    [Fact]
+    public async Task ExpiredEventEditsPendingCardAndRemovesButtons()
+    {
+        await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
+        Order order = await _world.PlaceAsync(minutesAgo: 16);
+        StubSender sender = new();
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.created", new { orderId = order.Id }));
+        await _world.ExpireAsync(order);
+
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.expired", new { orderId = order.Id }));
+
+        Assert.Single(sender.Sent);
+        Assert.Contains("Hết hạn thanh toán", Assert.Single(sender.Edits).Html, StringComparison.Ordinal);
+        Assert.Null(Assert.Single(sender.EditKeyboards));
     }
 
     [Fact]
