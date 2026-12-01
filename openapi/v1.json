@@ -1256,7 +1256,7 @@
           "Webhooks"
         ],
         "summary": "Nhận giao dịch SePay",
-        "description": "Xác thực Apikey, ghi giao dịch bền vững trước khi xác nhận.",
+        "description": "Xác thực HMAC-SHA256 trên timestamp.raw_body qua X-SePay-Signature và X-SePay-Timestamp (±300 giây), ghi giao dịch bền vững trước khi xác nhận.",
         "operationId": "receiveSepayWebhook",
         "requestBody": {
           "content": {
