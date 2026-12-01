@@ -42,6 +42,15 @@ public interface IPaymentQrService
     string CreateQrUrl(string bankCode, string accountNo, long amount, string transferContent, QrProvider provider = QrProvider.VietQR);
 }
 
+/// <summary>
+/// Nội dung chuyển khoản của đơn. SePay chỉ nhận biến động của tài khoản VietinBank cá nhân/hộ kinh doanh khi nội dung
+/// chứa <c>SEVQR</c>; mọi xác nhận tự động đều đi qua webhook SePay nên luôn thêm tiền tố, kể cả khi đổi ngân hàng.
+/// </summary>
+public static class PaymentTransfer
+{
+    public static string ContentFor(string orderCode) => "SEVQR " + orderCode;
+}
+
 public sealed record OrderItemDto(string DishName, long UnitPrice, int Quantity, long LineTotal, IReadOnlyList<OrderItemAddon>? Addons = null);
 
 /// <summary>Bộ lọc danh sách đơn admin; mốc thời gian là UTC, <c>CreatedBefore</c> không bao gồm.</summary>

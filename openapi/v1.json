@@ -4,7 +4,7 @@
     "title": "Bepthaymao Ordering API",
     "description": "API công khai nhận đơn đa cơ sở. Phiên bản nằm trong đường dẫn (/api/v1).",
     "contact": {
-      "name": "Đội phát triển Bếp Thầy Mão",
+      "name": "Đội phát triển Bếp Thầy Mao",
       "url": "https://github.com/thanglm240723/BepThayMao-Spec"
     },
     "version": "1.0.0"
@@ -1432,7 +1432,7 @@
           "Webhooks"
         ],
         "summary": "Nhận giao dịch SePay",
-        "description": "Xác thực Apikey, ghi giao dịch bền vững trước khi xác nhận.",
+        "description": "Xác thực HMAC-SHA256 trên timestamp.raw_body qua X-SePay-Signature và X-SePay-Timestamp (±300 giây), ghi giao dịch bền vững trước khi xác nhận.",
         "operationId": "receiveSepayWebhook",
         "requestBody": {
           "content": {
@@ -8307,14 +8307,6 @@
           }
         }
       },
-      "CancellationKind": {
-        "enum": [
-          "Expired",
-          "ByCustomer",
-          "ByStaff",
-          null
-        ]
-      },
       "CancelOrderRequest": {
         "required": [
           "code"
@@ -8340,6 +8332,14 @@
           "CustomerUnreachable",
           "OutOfDeliveryArea",
           "Other",
+          null
+        ]
+      },
+      "CancellationKind": {
+        "enum": [
+          "Expired",
+          "ByCustomer",
+          "ByStaff",
           null
         ]
       },
@@ -10215,6 +10215,18 @@
           }
         }
       },
+      "PresignUploadRequest": {
+        "required": [
+          "contentType"
+        ],
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PresignedUploadDto": {
         "required": [
           "uploadUrl",
@@ -10245,18 +10257,6 @@
             "format": "date-time"
           }
         }
-      },
-      "PresignUploadRequest": {
-        "required": [
-          "contentType"
-        ],
-        "type": "object",
-        "properties": {
-          "contentType": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
       },
       "ProblemDetails": {
         "required": [
@@ -10852,6 +10852,32 @@
           }
         }
       },
+      "TelegramLinkStatusDto": {
+        "required": [
+          "linked",
+          "telegramUsername",
+          "linkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "telegramUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "linkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "TelegramLinkedUserDto": {
         "required": [
           "userId",
@@ -10895,32 +10921,6 @@
           },
           "linkedAt": {
             "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TelegramLinkStatusDto": {
-        "required": [
-          "linked",
-          "telegramUsername",
-          "linkedAt"
-        ],
-        "type": "object",
-        "properties": {
-          "linked": {
-            "type": "boolean"
-          },
-          "telegramUsername": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "linkedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
             "format": "date-time"
           }
         }

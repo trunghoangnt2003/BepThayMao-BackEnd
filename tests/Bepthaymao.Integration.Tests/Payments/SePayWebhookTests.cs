@@ -67,7 +67,7 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
     {
         using HttpClient client = _factory.CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/webhooks/sepay") { Content = JsonContent.Create(transfer) };
-        request.Headers.Authorization = new("Apikey", key);
+        await SePaySigning.SignAsync(request, key, _clock, Token);
         return await client.SendAsync(request, Token);
     }
     private async Task<HttpClient> LoginAsync(string identifier)
@@ -107,6 +107,21 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
     }
 
     [Fact]
+    public async Task VietinBankContentWithSevqrPrefixSettlesTheOrder()
+    {
+        Order order = await PlaceAsync();
+        using HttpResponseMessage response = await SendAsync(Transfer(order) with
+        {
+            Content = "CT DEN:424T26C00H4ASGR9 " + PaymentTransfer.ContentFor(order.Code) + " FT26335"
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateSystemScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(OrderStatus.Paid, (await db.Orders.SingleAsync(Token)).Status);
+        Assert.Equal("matched", (await db.Payments.SingleAsync(Token)).Reason);
+    }
+
+    [Fact]
     public async Task InsufficientWrongAccountAndMultipleCodesNeverSettle()
     {
         Order order = await PlaceAsync();
@@ -143,11 +158,11 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
         Assert.DoesNotContain("rawPayload", await ledger.Content.ReadAsStringAsync(Token), StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<HttpResponseMessage> SendRawAsync(string body, string? authorization = "Apikey " + _key)
+    private async Task<HttpResponseMessage> SendRawAsync(string body, bool authenticate = true)
     {
         using HttpClient client = _factory.CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/webhooks/sepay") { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
-        if (authorization is not null) request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        if (authenticate) await SePaySigning.SignAsync(request, _key, _clock, Token);
         return await client.SendAsync(request, Token);
     }
 
@@ -182,6 +197,7 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
             foreach (string header in new[] { "Apikey ", "Apikey " + configured, "Apikey", "" })
             {
                 using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/webhooks/sepay") { Content = JsonContent.Create(new { id = 1 }) };
+                await SePaySigning.SignAsync(request, configured, _clock, Token);
                 request.Headers.TryAddWithoutValidation("Authorization", header);
                 using HttpResponseMessage response = await client.SendAsync(request, Token);
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -201,7 +217,7 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
         using HttpResponseMessage badDate = await SendAsync(Transfer(order) with { TransactionDate = "2026/11/24" });
         Assert.Equal(HttpStatusCode.BadRequest, badDate.StatusCode);
-        using HttpResponseMessage noHeader = await SendRawAsync("{}", null);
+        using HttpResponseMessage noHeader = await SendRawAsync("{}", false);
         Assert.Equal(HttpStatusCode.Unauthorized, noHeader.StatusCode);
         using IServiceScope scope = _factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -319,10 +335,10 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
     }
 
     [Fact]
-    public async Task OversizedBodyIsRejectedAfterAuthenticationWithoutWriting()
+    public async Task OversizedBodyWithValidHmacHeadersIsRejectedWithoutWriting()
     {
         Order order = await PlaceAsync();
-        using HttpResponseMessage unauthenticated = await SendRawAsync(new string('x', 40000), "Apikey wrong-secret");
+        using HttpResponseMessage unauthenticated = await SendRawAsync(new string('x', 40000), false);
         Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
         using HttpResponseMessage oversized = await SendRawAsync(JsonSerializer.Serialize(Transfer(order) with { Content = new string('x', 40000) }));
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, oversized.StatusCode);

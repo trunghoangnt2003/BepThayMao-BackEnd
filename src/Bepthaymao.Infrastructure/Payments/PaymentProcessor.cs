@@ -114,14 +114,18 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
 
     public async Task<OrderDto> ConfirmAsync(Guid orderId, string? note, CancellationToken cancellationToken)
     {
-        if (user.Role != UserRole.Owner || user.OwnerId is null || user.UserId is null) throw new ForbiddenException();
+        // Owner xác nhận cho cơ sở của mình; BranchManager chỉ cho cơ sở được giao (qua nút Telegram, ADR-0020).
+        // Route Web vẫn giới hạn OwnerOnly bằng policy.
+        bool owner = user.Role == UserRole.Owner && user.OwnerId is not null;
+        bool manager = user.Role == UserRole.BranchManager && user.BranchId is not null;
+        if (!(owner || manager) || user.UserId is null) throw new ForbiddenException();
         if (note?.Length > 500) throw InvalidTransfer();
         await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx = await db.Database.BeginTransactionAsync(cancellationToken);
         Order? visible = await db.Orders.AsNoTracking().FirstOrDefaultAsync(order => order.Id == orderId, cancellationToken);
         if (visible is null) throw new NotFoundException();
         Order order = (await LockOrderAsync(visible.Code, cancellationToken))!;
         Branch branch = await db.Branches.SingleAsync(value => value.Id == order.BranchId, cancellationToken);
-        if (branch.OwnerId != user.OwnerId) throw new ForbiddenException();
+        if (owner ? branch.OwnerId != user.OwnerId : branch.Id != user.BranchId) throw new ForbiddenException();
         if (order.Status == OrderStatus.Cancelled && !order.CanRestoreFromExpiry)
             throw new ConflictException("status", "Đơn chủ động hủy không được khôi phục bằng xác nhận thanh toán.");
         DateTimeOffset now = clock.GetUtcNow();

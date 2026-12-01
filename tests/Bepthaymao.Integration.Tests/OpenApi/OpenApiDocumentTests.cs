@@ -14,7 +14,7 @@ public sealed class OpenApiDocumentTests
         Assert.StartsWith("3.1", root.GetProperty("openapi").GetString());
         Assert.Equal("Bepthaymao Ordering API", info.GetProperty("title").GetString());
         Assert.Equal("1.0.0", info.GetProperty("version").GetString());
-        Assert.Equal("Đội phát triển Bếp Thầy Mão", info.GetProperty("contact").GetProperty("name").GetString());
+        Assert.Equal("Đội phát triển Bếp Thầy Mao", info.GetProperty("contact").GetProperty("name").GetString());
         Assert.Equal("/", root.GetProperty("servers")[0].GetProperty("url").GetString());
     }
 

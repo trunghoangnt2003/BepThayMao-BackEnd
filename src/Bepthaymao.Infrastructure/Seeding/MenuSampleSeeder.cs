@@ -35,7 +35,7 @@ public sealed class MenuSampleSeeder(AppDbContext db, TimeProvider clock)
         db.Dishes.AddRange(dishes);
         Dish featured = dishes.First(dish => dish.Name == "Xôi gấc");
         db.ShopBanners.AddRange(
-            ShopBanner.Create(Guid.CreateVersion7(), ownerId, new("Bếp Thầy Mão", "Xôi nóng giao tận nơi từ 3 cơ sở.", "/images/mon/xoi-ga-hop.jpg", null, 0, true), now),
+            ShopBanner.Create(Guid.CreateVersion7(), ownerId, new("Bếp Thầy Mao", "Xôi nóng giao tận nơi từ 3 cơ sở.", "/images/mon/xoi-ga-hop.jpg", null, 0, true), now),
             ShopBanner.Create(Guid.CreateVersion7(), ownerId, new("Xôi gấc", "Món quán giới thiệu tuần này.", null, featured.Id, 1, true), now),
             ShopBanner.Create(Guid.CreateVersion7(), ownerId, new("Đặt xôi trong 3 bước", "Chọn món, chọn cơ sở, quét QR.", "/images/mon/xoi-xa-xiu-hop.jpg", null, 2, true), now));
         if (!await db.ShopAbouts.AnyAsync(about => about.OwnerId == ownerId, cancellationToken))

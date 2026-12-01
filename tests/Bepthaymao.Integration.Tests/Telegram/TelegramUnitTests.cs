@@ -13,6 +13,7 @@ public sealed class TelegramUnitTests
     [InlineData(TelegramOrderAction.Accept, null)]
     [InlineData(TelegramOrderAction.CancelMenu, null)]
     [InlineData(TelegramOrderAction.Back, null)]
+    [InlineData(TelegramOrderAction.ConfirmPayment, null)]
     [InlineData(TelegramOrderAction.Cancel, 0)]
     [InlineData(TelegramOrderAction.Cancel, 3)]
     public void CallbackDataRoundTripsAndFitsTelegramLimit(TelegramOrderAction action, int? reason)
@@ -47,12 +48,14 @@ public sealed class TelegramUnitTests
     [Fact]
     public void KeyboardFollowsOrderStatus()
     {
-        TelegramKeyboard paid = TelegramOrderPresenter.KeyboardFor(OrderStatus.Paid, _orderId)!;
-        TelegramKeyboard accepted = TelegramOrderPresenter.KeyboardFor(OrderStatus.Accepted, _orderId)!;
+        TelegramKeyboard pending = TelegramOrderPresenter.KeyboardFor(OrderStatus.PendingPayment, _orderId)!;
 
-        Assert.Equal(["Nhận đơn", "Hủy"], paid.Rows[0].Select(button => button.Text));
-        Assert.Equal(["Hủy"], accepted.Rows[0].Select(button => button.Text));
-        foreach (OrderStatus status in new[] { OrderStatus.Preparing, OrderStatus.Delivering, OrderStatus.Completed, OrderStatus.Cancelled })
+        Assert.Equal(["Hoàn thành", "Hủy"], pending.Rows[0].Select(button => button.Text));
+        Assert.Equal(TelegramOrderAction.ConfirmPayment, TelegramCallbackData.Decode(pending.Rows[0][0].CallbackData)!.Action);
+        Assert.Equal(TelegramOrderAction.CancelMenu, TelegramCallbackData.Decode(pending.Rows[0][1].CallbackData)!.Action);
+        // Đã thanh toán hoặc kết thúc thì tin không còn nút (ADR-0020).
+        foreach (OrderStatus status in new[] { OrderStatus.Paid, OrderStatus.Accepted, OrderStatus.Preparing, OrderStatus.Delivering,
+            OrderStatus.Completed, OrderStatus.Cancelled })
             Assert.Null(TelegramOrderPresenter.KeyboardFor(status, _orderId));
     }
 

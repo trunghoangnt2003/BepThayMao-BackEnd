@@ -8,10 +8,11 @@ namespace Bepthaymao.Infrastructure.Notifications;
 
 public static class TelegramMessageFormatter
 {
-    public static string FormatOrderPaid(Order order, Branch branch, bool restoredFromExpiry, bool latePayment)
+    /// <summary>Thân tin đơn (gửi một lần khi đơn được tạo, sau đó chỉ sửa dòng trạng thái và nút).</summary>
+    public static string FormatOrderCard(Order order, Branch branch, bool restoredFromExpiry, bool latePayment)
     {
         StringBuilder sb = new();
-        sb.Append("<b>ĐƠN MỚI ĐÃ THANH TOÁN — #").Append(WebUtility.HtmlEncode(order.Code)).Append("</b>\n");
+        sb.Append("<b>ĐƠN MỚI — #").Append(WebUtility.HtmlEncode(order.Code)).Append("</b>\n");
         if (restoredFromExpiry || latePayment)
             sb.Append("<i>(Khôi phục / thanh toán muộn)</i>\n");
         if (order.IsNextDay)
@@ -36,6 +37,19 @@ public static class TelegramMessageFormatter
         return sb.ToString();
     }
 
+    /// <summary>Tin báo riêng, không nút, gửi khi đơn đã có thẻ chờ thanh toán chuyển sang đã thanh toán.</summary>
+    public static string FormatPaymentReceived(Order order, Branch branch, bool manual)
+    {
+        StringBuilder sb = new();
+        sb.Append("<b>KHÁCH ĐÃ THANH TOÁN — #").Append(WebUtility.HtmlEncode(order.Code)).Append("</b>\n");
+        if (manual) sb.Append("<i>(Nhân viên xác nhận thủ công)</i>\n");
+        if (order.LatePayment) sb.Append("<i>(Thanh toán muộn)</i>\n");
+        sb.Append("Cơ sở: ").Append(WebUtility.HtmlEncode(branch.Name)).Append('\n');
+        sb.Append("Khách: ").Append(WebUtility.HtmlEncode(order.CustomerName)).Append('\n');
+        sb.Append("<b>Số tiền: ").Append(FormatVnd(order.ItemsTotal)).Append("</b>");
+        return sb.ToString();
+    }
+
     public static string FormatOrderCancelled(Order order, Branch branch, string fromStatus)
     {
         StringBuilder sb = new();
@@ -56,6 +70,8 @@ public static class TelegramMessageFormatter
         return sb.ToString();
     }
 
-    private static string FormatVnd(long amount) =>
-        string.Format(CultureInfo.GetCultureInfo("vi-VN"), "{0:N0} đ", amount);
+    // Image chiseled không có ICU (chế độ invariant globalization): không tra culture "vi-VN", tự định nghĩa dấu nhóm.
+    private static readonly NumberFormatInfo _vnd = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
+
+    private static string FormatVnd(long amount) => string.Format(_vnd, "{0:N0} đ", amount);
 }

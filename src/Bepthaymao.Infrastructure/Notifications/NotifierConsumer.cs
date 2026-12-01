@@ -13,7 +13,7 @@ using RabbitMQ.Client;
 
 namespace Bepthaymao.Infrastructure.Notifications;
 
-/// <summary>Tiêu thụ hàng đợi <c>notifier.q</c>: gửi tin Telegram cho group cơ sở, ghi sổ <c>notifications</c> và bảo vệ idempotent qua <c>inbox_messages</c>.</summary>
+/// <summary>Tiêu thụ hàng đợi <c>notifier.q</c>: gửi thẻ đơn Telegram khi đơn được tạo (chờ thanh toán), sửa thẻ và báo khi đã thanh toán, ghi sổ <c>notifications</c> và bảo vệ idempotent qua <c>inbox_messages</c>.</summary>
 public sealed partial class NotifierConsumer(
     AppDbContext db,
     ITelegramSender telegramSender,
@@ -33,8 +33,17 @@ public sealed partial class NotifierConsumer(
         if (envelope.Version != 1 || envelope.EventId == Guid.Empty || envelope.Data.ValueKind != JsonValueKind.Object)
             throw new FormatException("Sự kiện thông báo không hợp lệ.");
 
-        if (envelope.Type is not ("order.paid" or "order.status_changed" or "order.abandoned"))
+        if (envelope.Type is not ("order.created" or "order.paid" or "order.status_changed" or "order.expired" or "order.abandoned"))
         {
+            await MarkInboxOnlyAsync(envelope.EventId, token);
+            return;
+        }
+
+        if (envelope.Type == "order.expired")
+        {
+            // Hết hạn thanh toán: chỉ sửa thẻ đơn (bỏ nút, ghi "Hết hạn thanh toán"), không gửi tin mới.
+            if (envelope.Data.TryGetProperty("orderId", out JsonElement expiredId) && expiredId.TryGetGuid(out Guid expiredOrderId) && expiredOrderId != Guid.Empty)
+                await _messenger.RefreshAsync(expiredOrderId, token);
             await MarkInboxOnlyAsync(envelope.EventId, token);
             return;
         }
@@ -68,6 +77,13 @@ public sealed partial class NotifierConsumer(
 
         Branch? branch = await db.Branches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == order.BranchId, token);
         if (branch is null)
+        {
+            await MarkInboxOnlyAsync(envelope.EventId, token);
+            return;
+        }
+
+        // Đơn đã thanh toán (hoặc đã hủy) trước khi kịp xử lý order.created: để order.paid gửi thẻ, tránh tin trùng.
+        if (envelope.Type == "order.created" && order.Status != OrderStatus.PendingPayment)
         {
             await MarkInboxOnlyAsync(envelope.EventId, token);
             return;
@@ -107,11 +123,28 @@ public sealed partial class NotifierConsumer(
         try
         {
             long? messageId = null;
-            if (envelope.Type == "order.paid")
+            bool hasCard = envelope.Type is "order.created" or "order.paid" && await _messenger.HasCardAsync(order.Id, chatId, token);
+            if (envelope.Type == "order.created")
+            {
+                if (hasCard)
+                {
+                    await MarkInboxOnlyAsync(envelope.EventId, token);
+                    return;
+                }
+                messageId = await _messenger.SendOrderCardAsync(order, branch, chatId, restoredFromExpiry: false, latePayment: false, token);
+            }
+            else if (envelope.Type == "order.paid" && hasCard)
+            {
+                // Thẻ chờ thanh toán đã có: sửa thẻ để bỏ nút "Hoàn thành"/"Hủy", rồi gửi tin mới báo khách đã thanh toán.
+                await _messenger.RefreshAsync(order.Id, token);
+                bool manual = envelope.Data.TryGetProperty("method", out JsonElement mEl) && mEl.GetString() == "MANUAL";
+                await telegramSender.SendHtmlAsync(chatId, TelegramMessageFormatter.FormatPaymentReceived(order, branch, manual), token);
+            }
+            else if (envelope.Type == "order.paid")
             {
                 bool restoredFlag = envelope.Data.TryGetProperty("restoredFromExpiry", out JsonElement rEl) && rEl.ValueKind == JsonValueKind.True;
                 bool lateFlag = envelope.Data.TryGetProperty("latePayment", out JsonElement lEl) && lEl.ValueKind == JsonValueKind.True;
-                messageId = await _messenger.SendNewOrderAsync(order, branch, chatId, restoredFlag, lateFlag, token);
+                messageId = await _messenger.SendOrderCardAsync(order, branch, chatId, restoredFlag, lateFlag, token);
             }
             else
             {
@@ -178,10 +211,13 @@ public sealed partial class NotifierConsumer(
     {
         switch (envelope.Type)
         {
+            case "order.created":
+                return (NotificationType.OrderNew, TelegramMessageFormatter.FormatOrderCard(order, branch, restoredFromExpiry: false, latePayment: false), null);
+
             case "order.paid":
                 bool restored = envelope.Data.TryGetProperty("restoredFromExpiry", out JsonElement rEl) && rEl.ValueKind == JsonValueKind.True;
                 bool late = envelope.Data.TryGetProperty("latePayment", out JsonElement lEl) && lEl.ValueKind == JsonValueKind.True;
-                return (NotificationType.OrderNew, TelegramMessageFormatter.FormatOrderPaid(order, branch, restored, late), null);
+                return (NotificationType.OrderNew, TelegramMessageFormatter.FormatOrderCard(order, branch, restored, late), null);
 
             case "order.status_changed":
                 string from = envelope.Data.TryGetProperty("from", out JsonElement fromEl) ? fromEl.GetString() ?? "" : "";

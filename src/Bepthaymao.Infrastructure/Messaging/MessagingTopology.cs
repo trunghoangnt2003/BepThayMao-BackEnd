@@ -22,7 +22,7 @@ public static class MessagingTopology
     public static IReadOnlyDictionary<string, string[]> Bindings { get; } = new Dictionary<string, string[]>
     {
         [InAppQueue] = ["payment.late", "payment.overpaid", "order.abandoned"],
-        [NotifierQueue] = ["order.paid", "order.status_changed", "order.abandoned"],
+        [NotifierQueue] = ["order.created", "order.paid", "order.status_changed", "order.expired", "order.abandoned"],
         [RealtimeQueue] = ["order.created", "order.paid", "order.status_changed", "order.expired", "order.abandoned", "payment.overpaid"],
         [TelegramInQueue] = ["telegram.update_received", "telegram.test_requested"],
         ["webhook-out.q"] = _publicOrderEvents,
