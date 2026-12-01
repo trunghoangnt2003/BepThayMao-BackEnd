@@ -10,6 +10,9 @@ namespace Bepthaymao.Infrastructure.Identity;
 
 internal sealed class RefreshTokenService(AppDbContext db, TimeProvider clock, IConfiguration configuration) : IRefreshTokenService
 {
+    // shortcut: 60 giây đủ cho mạng chậm và nhiều tab; nếu cần chặt hơn thì phối hợp làm mới giữa các tab ở client.
+    private static readonly TimeSpan _reuseGrace = TimeSpan.FromSeconds(60);
+
     public Task<IssuedRefreshToken> IssueAsync(Guid userId, Guid? familyId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -41,16 +44,33 @@ internal sealed class RefreshTokenService(AppDbContext db, TimeProvider clock, I
             .FromSql($"SELECT * FROM refresh_tokens WHERE token_hash = {hash} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
         if (previous is null || previous.ExpiresAt <= clock.GetUtcNow()) return new RefreshRotation.Invalid();
-        if (previous.RevokedAt is not null)
+        bool alreadyRotated = previous.RevokedAt is not null;
+        if (alreadyRotated && !await WithinReuseGraceAsync(previous, cancellationToken))
             return previous.ReplacedById is not null ? new RefreshRotation.Reused(previous.UserId) : new RefreshRotation.Invalid();
         IssuedRefreshToken next = await IssueAsync(previous.UserId, previous.FamilyId, cancellationToken);
         RefreshToken successor = db.RefreshTokens.Local.Single(value => value.TokenHash ==
             Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(next.Token))));
-        previous.RevokedAt = clock.GetUtcNow();
-        previous.ReplacedById = successor.Id;
+        if (!alreadyRotated)
+        {
+            previous.RevokedAt = clock.GetUtcNow();
+            previous.ReplacedById = successor.Id;
+        }
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new RefreshRotation.Rotated(previous.UserId, next);
+    }
+
+    /// <summary>
+    /// Token vừa được xoay (hai tab cùng làm mới, trình duyệt mất response khi tải lại trang) được cấp tiếp một token
+    /// cùng họ thay vì bị coi là đánh cắp; chỉ khi họ token chưa bị thu hồi (đăng xuất, khóa, đổi mật khẩu).
+    /// </summary>
+    private async Task<bool> WithinReuseGraceAsync(RefreshToken previous, CancellationToken cancellationToken)
+    {
+        if (previous.ReplacedById is not { } successorId || clock.GetUtcNow() - previous.RevokedAt > _reuseGrace) return false;
+        // Token bị thu hồi hàng loạt có RevokedAt nhưng không có ReplacedById; còn một token như vậy trong họ là phiên đã bị kết thúc.
+        bool familyKilled = await db.RefreshTokens.AnyAsync(value => value.FamilyId == previous.FamilyId
+            && value.RevokedAt != null && value.ReplacedById == null, cancellationToken);
+        return !familyKilled && await db.RefreshTokens.AnyAsync(value => value.Id == successorId, cancellationToken);
     }
 
     public async Task RevokeForTokenAsync(string rawToken, CancellationToken cancellationToken)

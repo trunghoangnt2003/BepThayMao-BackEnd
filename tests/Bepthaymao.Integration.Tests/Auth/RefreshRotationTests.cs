@@ -77,7 +77,7 @@ public sealed class RefreshRotationTests(InfrastructureFixture infrastructure)
     }
 
     [Fact]
-    public async Task ConcurrentRefreshCannotCreateTwoSuccessors()
+    public async Task ConcurrentRefreshFromTwoTabsKeepsBothSignedIn()
     {
         await using ApiFactory factory = await CreateFactory();
         using HttpClient client = factory.CreateClient();
@@ -85,11 +85,12 @@ public sealed class RefreshRotationTests(InfrastructureFixture infrastructure)
         HttpResponseMessage[] responses = await Task.WhenAll(Refresh(client, cookie), Refresh(client, cookie));
         try
         {
-            Assert.Single(responses, value => value.StatusCode == HttpStatusCode.OK);
-            Assert.Single(responses, value => value.StatusCode == HttpStatusCode.Unauthorized);
+            Assert.All(responses, value => Assert.Equal(HttpStatusCode.OK, value.StatusCode));
             using IServiceScope scope = factory.Services.CreateSystemScope();
             var tokens = await scope.ServiceProvider.GetRequiredService<AppDbContext>().RefreshTokens.ToArrayAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(2, tokens.Length);
+            Assert.Equal(3, tokens.Length);
+            Assert.Single(tokens, token => token.RevokedAt is not null);
+            Assert.Single(tokens.Select(token => token.FamilyId).Distinct());
         }
         finally
         {
@@ -98,15 +99,35 @@ public sealed class RefreshRotationTests(InfrastructureFixture infrastructure)
     }
 
     [Fact]
-    public async Task ReusedTokenRevokesAllUserSessions()
+    public async Task LostRefreshResponseWithinGraceStillSignsIn()
     {
-        await using ApiFactory factory = await CreateFactory();
+        TestClock clock = new();
+        await using ApiFactory factory = await CreateFactory(clock: clock);
+        using HttpClient client = factory.CreateClient();
+        string first = await Login(client);
+        using HttpResponseMessage rotated = await Refresh(client, first);
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        string successor = Cookie(rotated);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        // Trình duyệt mất response (tải lại trang, mạng chập chờn) nên gửi lại cookie cũ.
+        using HttpResponseMessage retry = await Refresh(client, first);
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        using HttpResponseMessage stillValid = await Refresh(client, successor);
+        Assert.Equal(HttpStatusCode.OK, stillValid.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReusedTokenAfterGraceRevokesAllUserSessions()
+    {
+        TestClock clock = new();
+        await using ApiFactory factory = await CreateFactory(clock: clock);
         using HttpClient client = factory.CreateClient();
         string first = await Login(client);
         string otherSession = await Login(client);
         using HttpResponseMessage rotated = await Refresh(client, first);
         Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
         string successor = Cookie(rotated);
+        clock.Advance(TimeSpan.FromSeconds(61));
         using HttpResponseMessage replay = await Refresh(client, first);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
         using HttpResponseMessage rejectedSuccessor = await Refresh(client, successor);
@@ -116,6 +137,21 @@ public sealed class RefreshRotationTests(InfrastructureFixture infrastructure)
         using IServiceScope scope = factory.Services.CreateSystemScope();
         Assert.All(await scope.ServiceProvider.GetRequiredService<AppDbContext>().RefreshTokens.ToArrayAsync(TestContext.Current.CancellationToken),
             token => Assert.NotNull(token.RevokedAt));
+    }
+
+    [Fact]
+    public async Task RotatedTokenGetsNoGraceAfterLogout()
+    {
+        await using ApiFactory factory = await CreateFactory();
+        using HttpClient client = factory.CreateClient();
+        string first = await Login(client);
+        using HttpResponseMessage rotated = await Refresh(client, first);
+        string successor = Cookie(rotated);
+        using HttpRequestMessage logout = new(HttpMethod.Post, "/api/v1/auth/logout");
+        logout.Headers.Add("Cookie", successor);
+        using HttpResponseMessage loggedOut = await client.SendAsync(logout, TestContext.Current.CancellationToken);
+        using HttpResponseMessage replay = await Refresh(client, first);
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
     }
 
     private async Task<ApiFactory> CreateFactory(bool manager = false, TimeProvider? clock = null)
