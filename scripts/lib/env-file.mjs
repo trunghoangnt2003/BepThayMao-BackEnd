@@ -39,7 +39,7 @@ export function buildApiEnv(env) {
     'SePay__Mode': env['SePay__Mode'] ?? 'Fake',
     'Telegram__Mode': env['Telegram__Mode'] ?? 'Fake',
     Auth__RefreshCookie__Secure: env.Auth__RefreshCookie__Secure ?? 'false',
-    ...Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('Jwt__') || key.startsWith('Auth__') || key.startsWith('SePay__') || key.startsWith('SEED_') || key === 'Telegram__WebhookSecret' || key === 'Telegram__BotUsername')),
+    ...Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('Jwt__') || key.startsWith('Auth__') || key.startsWith('SePay__') || key.startsWith('Media__') || key.startsWith('SEED_') || key === 'Telegram__WebhookSecret' || key === 'Telegram__BotUsername')),
   };
 }
 
