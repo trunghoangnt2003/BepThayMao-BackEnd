@@ -67,6 +67,8 @@ public static class TelegramMessageFormatter
         return sb.ToString();
     }
 
-    private static string FormatVnd(long amount) =>
-        string.Format(CultureInfo.GetCultureInfo("vi-VN"), "{0:N0} đ", amount);
+    // Image chiseled không có ICU (chế độ invariant globalization): không tra culture "vi-VN", tự định nghĩa dấu nhóm.
+    private static readonly NumberFormatInfo _vnd = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
+
+    private static string FormatVnd(long amount) => string.Format(_vnd, "{0:N0} đ", amount);
 }
