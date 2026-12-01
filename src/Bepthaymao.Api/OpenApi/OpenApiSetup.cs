@@ -36,7 +36,7 @@ internal static class OpenApiSetup
                     Version = "1.0.0",
                     Contact = new OpenApiContact
                     {
-                        Name = "Đội phát triển Bếp Thầy Mão",
+                        Name = "Đội phát triển Bếp Thầy Mao",
                         Url = new Uri("https://github.com/thanglm240723/BepThayMao-Spec"),
                     },
                 };

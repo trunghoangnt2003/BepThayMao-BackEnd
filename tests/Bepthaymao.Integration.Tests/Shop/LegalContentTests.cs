@@ -44,7 +44,7 @@ public sealed class LegalContentTests(InfrastructureFixture infrastructure) : IA
         HttpClient owner = await LoginAsync();
         using HttpResponseMessage saved = await owner.PutAsJsonAsync("/api/v1/owner/shop-content/legal", new
         {
-            businessName = "Hộ kinh doanh Bếp Thầy Mão",
+            businessName = "Hộ kinh doanh Bếp Thầy Mao",
             registrationNumber = "01A8000000",
             registrationIssuedOn = "2024-03-01",
             registrationIssuedBy = "UBND quận Mẫu",
@@ -60,7 +60,7 @@ public sealed class LegalContentTests(InfrastructureFixture infrastructure) : IA
             TestContext.Current.CancellationToken)).Dispose();
 
         JsonElement footer = await GetJsonAsync(guest, "/api/v1/shop/legal");
-        Assert.Equal("Hộ kinh doanh Bếp Thầy Mão", footer.GetProperty("businessName").GetString());
+        Assert.Equal("Hộ kinh doanh Bếp Thầy Mao", footer.GetProperty("businessName").GetString());
         Assert.Equal("2024-03-01", footer.GetProperty("registrationIssuedOn").GetString());
         JsonElement policy = Assert.Single(footer.GetProperty("policies").EnumerateArray());
         Assert.Equal("Privacy", policy.GetProperty("kind").GetString());
