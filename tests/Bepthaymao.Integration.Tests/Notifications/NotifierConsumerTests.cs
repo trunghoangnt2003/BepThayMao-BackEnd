@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Bepthaymao.Domain.Events;
 using Bepthaymao.Domain.Orders;
@@ -116,7 +117,9 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
 
         TelegramKeyboard keyboard = Assert.Single(sender.Keyboards)!;
         Assert.Equal(["Hoàn thành", "Hủy"], keyboard.Rows[0].Select(b => b.Text));
-        Assert.Contains("Chờ thanh toán", Assert.Single(sender.Sent).Html, StringComparison.Ordinal);
+        string html = Assert.Single(sender.Sent).Html;
+        Assert.Contains("Chờ thanh toán", html, StringComparison.Ordinal);
+        Assert.Contains(order.ItemsTotal.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.') + " đ", html, StringComparison.Ordinal);
         using IServiceScope scope = _world.OpenScope();
         Bepthaymao.Domain.Telegram.TelegramMessage stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
             .TelegramMessages.AsNoTracking().SingleAsync(m => m.OrderId == order.Id, Token);
