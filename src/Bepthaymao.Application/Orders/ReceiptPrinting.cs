@@ -18,6 +18,8 @@ public interface IReceiptPrinting
     Task<ReceiptPrinterConfiguration> SaveAsync(Guid branchId, ReceiptPrinterSettings settings, CancellationToken token);
     Task<ReceiptPrinterDeviceKey> RotateKeyAsync(Guid branchId, CancellationToken token);
     Task QueueTestAsync(Guid branchId, CancellationToken token);
+    /// <summary>Ảnh PNG đúng như phiếu ESC/POS sẽ in, với đơn mẫu; cài đặt chưa lưu cũng xem được.</summary>
+    Task<byte[]> PreviewAsync(Guid branchId, int width, ReceiptCopy copy, CancellationToken token);
     Task<ReceiptLookupQr> GetLookupQrAsync(Guid orderId, CancellationToken token);
     Task QueueOrderAsync(Guid orderId, ReceiptCopy copy, CancellationToken token);
     Task QueueAutomaticAsync(Guid eventId, Order order, Branch branch, CancellationToken token);

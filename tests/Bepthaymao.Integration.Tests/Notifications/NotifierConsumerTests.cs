@@ -64,6 +64,7 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         public Task<ReceiptPrinterConfiguration> SaveAsync(Guid branchId, ReceiptPrinterSettings settings, CancellationToken token) => throw new NotSupportedException();
         public Task<ReceiptPrinterDeviceKey> RotateKeyAsync(Guid branchId, CancellationToken token) => throw new NotSupportedException();
         public Task QueueTestAsync(Guid branchId, CancellationToken token) => throw new NotSupportedException();
+        public Task<byte[]> PreviewAsync(Guid branchId, int width, ReceiptCopy copy, CancellationToken token) => throw new NotSupportedException();
         public Task<ReceiptLookupQr> GetLookupQrAsync(Guid orderId, CancellationToken token) => throw new NotSupportedException();
         public Task QueueOrderAsync(Guid orderId, ReceiptCopy copy, CancellationToken token) => throw new NotSupportedException();
         public Task<ReceiptPrintPacket?> ClaimAsync(Guid branchId, string key, CancellationToken token) => throw new NotSupportedException();

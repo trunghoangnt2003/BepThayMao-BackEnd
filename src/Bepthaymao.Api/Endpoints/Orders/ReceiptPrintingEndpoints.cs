@@ -31,6 +31,11 @@ internal static class ReceiptPrintingEndpoints
             await store.QueueTestAsync(branchId, token);
             return TypedResults.NoContent();
         }).WithName("testBranchPrinter");
+        settings.MapGet("/preview", async (Guid branchId, int? width, ReceiptCopy? copy, IReceiptPrinting store, CancellationToken token) =>
+            TypedResults.File(await store.PreviewAsync(branchId, width ?? 80, copy ?? ReceiptCopy.Both, token), "image/png"))
+            .WithName("previewBranchPrinter").WithSummary("Xem trước phiếu ESC/POS (ảnh PNG) với đơn mẫu")
+            .WithDescription("Ảnh dựng từ chính chuỗi ESC/POS gửi máy in; width 58 hoặc 80 (mặc định 80), copy Customer, Kitchen hoặc Both (mặc định Both).")
+            .Produces<Stream>(StatusCodes.Status200OK, "image/png");
         v1.MapGet("/owner/printing/bridge", (IConfiguration configuration) =>
         {
             string? path = configuration["Receipts:BridgePackagePath"];

@@ -6,9 +6,10 @@ using SkiaSharp;
 
 namespace Bepthaymao.Infrastructure.Printing;
 
-internal static class EscPosReceipt
+public static class EscPosReceipt
 {
-    private static readonly CultureInfo _culture = CultureInfo.GetCultureInfo("vi-VN");
+    // Không dùng culture vi-VN: API/Worker chạy InvariantGlobalization (không có ICU), GetCultureInfo("vi-VN") sẽ ném lỗi.
+    private static readonly NumberFormatInfo _vnd = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
 
     public static byte[] Render(ReceiptPrinterSettings settings, string branch, Order? order, Uri? lookup, string? logoPath, string? fontPath)
     {
@@ -20,13 +21,28 @@ internal static class EscPosReceipt
         return bytes.ToArray();
     }
 
+    /// <summary>Đơn mẫu cho xem trước: đủ món kèm, ghi chú khách và ghi chú nội bộ để thấy mọi phần của phiếu.</summary>
+    public static Order SampleOrder(DateTimeOffset now)
+    {
+        Order order = Order.Place(Guid.Empty, "BTM-MAU01", Guid.Empty,
+            new("Khách mẫu", "0900000000", "1 Phố Mẫu, Cầu Giấy", null, null, null, "Ít hành, thêm tương ớt"),
+            [
+                OrderItem.Create(Guid.Empty, Guid.Empty, "Xôi xéo", 35000, 2,
+                    [new OrderItemAddon(Guid.Empty, "Chả lụa", 10000, 1), new OrderItemAddon(Guid.Empty, "Trứng ốp", 8000, 1)]),
+                OrderItem.Create(Guid.Empty, Guid.Empty, "Xôi gà xé", 45000, 1),
+            ],
+            false, DateOnly.FromDateTime(now.UtcDateTime), now);
+        order.SetInternalNote("Giao trước 7h");
+        return order;
+    }
+
     private static void WriteCopy(Stream stream, int width, string branch, Order? order, bool kitchen, Uri? lookup, string? logoPath, string? fontPath)
     {
         stream.Write([27, 64]);
         int dots = width == 58 ? 384 : 576;
         using SKTypeface? font = LoadFont(fontPath);
         if (!string.IsNullOrEmpty(logoPath) && File.Exists(logoPath)) WriteLogo(stream, dots, logoPath);
-        WriteText(stream, dots, kitchen ? "Phiếu bếp" : "Bếp Thầy Mão", 32, font);
+        WriteText(stream, dots, kitchen ? "Phiếu bếp" : "Bếp Thầy Mao", 32, font);
         WriteText(stream, dots, branch, 22, font);
         if (order is null)
         {
@@ -47,7 +63,7 @@ internal static class EscPosReceipt
     {
         WriteText(stream, width, order.Code, 42, font);
         DateTimeOffset local = order.CreatedAt.ToOffset(TimeSpan.FromHours(7));
-        WriteText(stream, width, local.ToString("dd/MM/yyyy HH:mm", _culture), 22, font);
+        WriteText(stream, width, local.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture), 22, font);
         foreach (OrderItem item in order.Items)
         {
             string name = $"{item.Quantity} × {item.DishName}";
@@ -61,7 +77,7 @@ internal static class EscPosReceipt
         if (!kitchen) WriteText(stream, width, $"Tổng: {Money(order.ItemsTotal)}", 28, font);
     }
 
-    private static string Money(long value) => value.ToString("N0", _culture) + " đ";
+    private static string Money(long value) => string.Format(_vnd, "{0:N0} đ", value);
 
     private static void WriteText(Stream stream, int width, string text, int size, SKTypeface? typeface)
     {

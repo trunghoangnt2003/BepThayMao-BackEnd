@@ -58,6 +58,16 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
         await SaveJobAsync(printer, branch.Name, null, ReceiptCopy.Customer, token);
     }
 
+    public async Task<byte[]> PreviewAsync(Guid branchId, int width, ReceiptCopy copy, CancellationToken token)
+    {
+        Branch branch = await RequireBranchAsync(branchId, token);
+        if (width is not (58 or 80) || !Enum.IsDefined(copy)) throw InvalidSettings("Chọn khổ 58 hoặc 80 mm và loại phiếu hợp lệ.");
+        Order sample = EscPosReceipt.SampleOrder(clock.GetUtcNow());
+        byte[] escpos = EscPosReceipt.Render(new(ReceiptPrinterMode.Lan, width, copy, null, false), branch.Name, sample,
+            LookupUri(sample.Code), configuration["Receipts:LogoPath"], configuration["Receipts:FontPath"]);
+        return EscPosPreview.ToPng(escpos, width == 58 ? 384 : 576);
+    }
+
     public async Task<ReceiptLookupQr> GetLookupQrAsync(Guid orderId, CancellationToken token)
     {
         string code = await db.Orders.AsNoTracking().Where(value => value.Id == orderId)

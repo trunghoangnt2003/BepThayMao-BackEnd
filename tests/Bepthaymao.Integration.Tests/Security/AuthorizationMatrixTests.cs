@@ -118,6 +118,7 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         new("PUT", "/owner/branches/{branchId}/printer", true, true, 200),
         new("POST", "/owner/branches/{branchId}/printer/key", true, true, 200),
         new("POST", "/owner/branches/{branchId}/printer/test", true, true, 409),
+        new("GET", "/owner/branches/{branchId}/printer/preview", true, true, 200),
         new("GET", "/owner/printing/bridge", true, false, 404),
         new("POST", "/owner/orders/{orderId}/print", true, false, 404),
         new("POST", "/manager/orders/{orderId}/print", false, false, 404),

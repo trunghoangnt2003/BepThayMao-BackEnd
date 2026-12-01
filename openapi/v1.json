@@ -7790,6 +7790,62 @@
           }
         ]
       }
+    },
+    "/api/v1/owner/branches/{branchId}/printer/preview": {
+      "get": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Xem trước phiếu ESC/POS (ảnh PNG) với đơn mẫu",
+        "description": "Ảnh dựng từ chính chuỗi ESC/POS gửi máy in; width 58 hoặc 80 (mặc định 80), copy Customer, Kitchen hoặc Both (mặc định Both).",
+        "operationId": "previewBranchPrinter",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "copy",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "$ref": "#/components/schemas/ReceiptCopy"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
