@@ -7558,14 +7558,6 @@
         "additionalProperties": false,
         "description": "Đúng bốn trường Quản lý được sửa; thành viên khác (name, isActive, lat, telegramChatId, ngân hàng...) bị từ chối bằng 400."
       },
-      "CancellationKind": {
-        "enum": [
-          "Expired",
-          "ByCustomer",
-          "ByStaff",
-          null
-        ]
-      },
       "CancelOrderRequest": {
         "required": [
           "code"
@@ -7591,6 +7583,14 @@
           "CustomerUnreachable",
           "OutOfDeliveryArea",
           "Other",
+          null
+        ]
+      },
+      "CancellationKind": {
+        "enum": [
+          "Expired",
+          "ByCustomer",
+          "ByStaff",
           null
         ]
       },
@@ -9398,6 +9398,18 @@
           }
         }
       },
+      "PresignUploadRequest": {
+        "required": [
+          "contentType"
+        ],
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PresignedUploadDto": {
         "required": [
           "uploadUrl",
@@ -9428,18 +9440,6 @@
             "format": "date-time"
           }
         }
-      },
-      "PresignUploadRequest": {
-        "required": [
-          "contentType"
-        ],
-        "type": "object",
-        "properties": {
-          "contentType": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
       },
       "ProblemDetails": {
         "required": [
@@ -9915,6 +9915,32 @@
           }
         }
       },
+      "TelegramLinkStatusDto": {
+        "required": [
+          "linked",
+          "telegramUsername",
+          "linkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "telegramUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "linkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "TelegramLinkedUserDto": {
         "required": [
           "userId",
@@ -9958,32 +9984,6 @@
           },
           "linkedAt": {
             "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TelegramLinkStatusDto": {
-        "required": [
-          "linked",
-          "telegramUsername",
-          "linkedAt"
-        ],
-        "type": "object",
-        "properties": {
-          "linked": {
-            "type": "boolean"
-          },
-          "telegramUsername": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "linkedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
             "format": "date-time"
           }
         }
