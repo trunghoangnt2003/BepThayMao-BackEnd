@@ -1,7 +1,9 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Bepthaymao.Api.Security;
+using Bepthaymao.Application.Auth;
 using Bepthaymao.Domain.Branches;
 using Bepthaymao.Domain.Menu;
 using Bepthaymao.Domain.Owners;
@@ -19,6 +21,7 @@ public sealed class OrderDedupeTests(InfrastructureFixture infrastructure) : IAs
 {
     private readonly Guid _branchA = Guid.CreateVersion7();
     private readonly Guid _branchB = Guid.CreateVersion7();
+    private readonly Guid _addon = Guid.CreateVersion7();
     private readonly Guid _dish = Guid.CreateVersion7();
     private ApiFactory _factory = null!;
 
@@ -46,6 +49,9 @@ public sealed class OrderDedupeTests(InfrastructureFixture infrastructure) : IAs
             new("Cơ sở A", "1 Đường Thử", "0901234567", 10.77, 106.70, new(0, 0), new(23, 59), 10, "0000000001", "970436", null, true), now));
         db.Branches.Add(Branch.Create(_branchB, owner,
             new("Cơ sở B", "2 Đường Thử", "0901234567", 10.80, 106.70, new(0, 0), new(23, 59), 10, "0000000002", "970436", null, true), now.AddSeconds(1)));
+        Guid addonCategory = Guid.CreateVersion7();
+        db.MenuCategories.Add(MenuCategory.Create(addonCategory, owner, "Đồ ăn kèm thử", true, 5));
+        db.Dishes.Add(Dish.Create(_addon, owner, new("Trứng", null, 5000, null, DishCategory.XoiMan, false, 0, addonCategory), now));
         db.Dishes.Add(Dish.Create(_dish, owner, new("Xôi xéo", "Đậu xanh", 25000, null, DishCategory.XoiMan, true, 0), now));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
@@ -82,6 +88,71 @@ public sealed class OrderDedupeTests(InfrastructureFixture infrastructure) : IAs
         using IServiceScope scope = _factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await db.Orders.IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task InternalOrderNoteIsScopedToStaffAndHiddenFromCustomerTracking()
+    {
+        using HttpClient publicClient = _factory.CreateClient();
+        using HttpResponseMessage placed = await PlaceAsync(publicClient, _branchA, _dish);
+        Assert.Equal(HttpStatusCode.Created, placed.StatusCode);
+        JsonElement order = (await ReadJsonAsync(placed)).GetProperty("order");
+        Guid id = order.GetProperty("id").GetGuid();
+        string code = order.GetProperty("code").GetString()!;
+        string route = $"/api/v1/manager/orders/{id}/internal-note";
+        using HttpClient wrongStaff = await ManagerClientAsync(_branchB, "wrong-branch-note");
+        using HttpResponseMessage forbidden = await wrongStaff.PutAsJsonAsync(route, new { internalNote = "Không được lưu" }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+        using HttpClient staff = await ManagerClientAsync(_branchA, "right-branch-note");
+        using HttpResponseMessage saved = await staff.PutAsJsonAsync(route, new { internalNote = "  Để riêng ở bếp  " }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal("Để riêng ở bếp", (await ReadJsonAsync(saved)).GetProperty("internalNote").GetString());
+        using HttpResponseMessage tracked = await publicClient.GetAsync($"/api/v1/orders/{code}?phone=0901234567", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tracked.StatusCode);
+        Assert.False((await ReadJsonAsync(tracked)).GetProperty("order").TryGetProperty("internalNote", out _));
+    }
+
+    private async Task<HttpClient> ManagerClientAsync(Guid branchId, string identifier)
+    {
+        using IServiceScope scope = _factory.Services.CreateSystemScope();
+        await AuthTestData.CreateUserAsync(scope.ServiceProvider, identifier, AuthWorld.Password, UserRole.BranchManager, branchId: branchId);
+        HttpClient client = _factory.CreateClient();
+        using HttpResponseMessage login = await client.PostAsJsonAsync("/api/v1/auth/login", new { identifier, password = AuthWorld.Password }, TestContext.Current.CancellationToken);
+        login.EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await ReadJsonAsync(login)).GetProperty("accessToken").GetString());
+        return client;
+    }
+
+    [Fact]
+    public async Task PerServingAddonsArePricedAndPersistedOnDistinctLines()
+    {
+        using HttpClient client = _factory.CreateClient();
+        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/v1/orders", new
+        {
+            customerName = "Khách thử",
+            customerPhone = "0901234567",
+            deliveryAddress = "3 Đường Thử",
+            branchId = _branchA,
+            nextDayAcknowledged = true,
+            items = new[]
+            {
+                new { dishId = _dish, quantity = 2, addons = new[] { new { dishId = _addon, quantity = 2 } } },
+                new { dishId = _dish, quantity = 1, addons = new[] { new { dishId = _addon, quantity = 2 } } },
+                new { dishId = _dish, quantity = 1, addons = new[] { new { dishId = _addon, quantity = 2 } }.Take(0).ToArray() },
+            },
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        JsonElement order = (await ReadJsonAsync(response)).GetProperty("order");
+        Assert.Equal(130000, order.GetProperty("itemsTotal").GetInt64());
+        string code = order.GetProperty("code").GetString()!;
+        using HttpResponseMessage tracked = await client.GetAsync($"/api/v1/orders/{code}?phone=0901234567", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tracked.StatusCode);
+        JsonElement[] items = [.. (await ReadJsonAsync(tracked)).GetProperty("order").GetProperty("items").EnumerateArray()];
+        Assert.Equal(2, items.Length);
+        JsonElement withAddon = Assert.Single(items, line => line.GetProperty("addons").GetArrayLength() == 1);
+        Assert.Equal(3, withAddon.GetProperty("quantity").GetInt32());
+        Assert.Equal(105000, withAddon.GetProperty("lineTotal").GetInt64());
+        Assert.Equal("Trứng", withAddon.GetProperty("addons")[0].GetProperty("dishName").GetString());
     }
 
     [Fact]

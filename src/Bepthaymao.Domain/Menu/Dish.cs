@@ -75,13 +75,16 @@ public sealed class BranchDish : IBranchScoped
     public Guid DishId { get; private set; }
     public bool IsAvailable { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+    /// <summary>Hẹn tự bật lại (chỉ khi đang hết món); bật tay hoặc tới hạn thì xóa.</summary>
+    public DateTimeOffset? ReenableAt { get; private set; }
 
     public static BranchDish Create(Guid branchId, Guid dishId, bool isAvailable, DateTimeOffset at) =>
         new() { BranchId = branchId, DishId = dishId, IsAvailable = isAvailable, UpdatedAt = at.ToUniversalTime() };
 
-    public void SetAvailable(bool isAvailable, DateTimeOffset at)
+    public void SetAvailable(bool isAvailable, DateTimeOffset at, DateTimeOffset? reenableAt = null)
     {
         IsAvailable = isAvailable;
         UpdatedAt = at.ToUniversalTime();
+        ReenableAt = isAvailable ? null : reenableAt?.ToUniversalTime();
     }
 }

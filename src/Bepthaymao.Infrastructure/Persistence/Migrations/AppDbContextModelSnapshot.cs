@@ -322,6 +322,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_available");
 
+                    b.Property<DateTimeOffset?>("ReenableAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reenable_at");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -331,6 +335,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DishId")
                         .HasDatabaseName("ix_branch_dishes_dish_id");
+
+                    b.HasIndex("ReenableAt")
+                        .HasDatabaseName("ix_branch_dishes_reenable_at")
+                        .HasFilter("reenable_at IS NOT NULL");
 
                     b.HasIndex("BranchId", "IsAvailable")
                         .HasDatabaseName("ix_branch_dishes_branch_id_is_available");
@@ -596,6 +604,11 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("idempotency_key");
 
+                    b.Property<string>("InternalNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("internal_note");
+
                     b.Property<bool>("IsNextDay")
                         .HasColumnType("boolean")
                         .HasColumnName("is_next_day");
@@ -692,6 +705,10 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("AddonSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("addon_snapshot");
 
                     b.Property<Guid>("DishId")
                         .HasColumnType("uuid")
@@ -1595,6 +1612,100 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                     b.ToTable("order_access_grants", (string)null);
                 });
 
+            modelBuilder.Entity("Bepthaymao.Infrastructure.Printing.BranchReceiptPrinter", b =>
+                {
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<int>("Copy")
+                        .HasColumnType("integer")
+                        .HasColumnName("copy");
+
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
+
+                    b.Property<bool>("PrintOnPayment")
+                        .HasColumnType("boolean")
+                        .HasColumnName("print_on_payment");
+
+                    b.Property<string>("Target")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("target");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("BranchId")
+                        .HasName("pk_branch_receipt_printers");
+
+                    b.ToTable("branch_receipt_printers", (string)null);
+                });
+
+            modelBuilder.Entity("Bepthaymao.Infrastructure.Printing.ReceiptPrintJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
+
+                    b.Property<Guid?>("PaymentEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_event_id");
+
+                    b.Property<bool?>("Sent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sent");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("target");
+
+                    b.HasKey("Id")
+                        .HasName("pk_receipt_print_jobs");
+
+                    b.HasIndex("PaymentEventId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_receipt_print_jobs_payment_event_id")
+                        .HasFilter("payment_event_id IS NOT NULL");
+
+                    b.HasIndex("BranchId", "CreatedAt")
+                        .HasDatabaseName("ix_receipt_print_jobs_branch_id_created_at")
+                        .HasFilter("claimed_at IS NULL");
+
+                    b.ToTable("receipt_print_jobs", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2030,6 +2141,26 @@ namespace Bepthaymao.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_access_grants_orders_order_id");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Infrastructure.Printing.BranchReceiptPrinter", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Branches.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_branch_receipt_printers_branches_branch_id");
+                });
+
+            modelBuilder.Entity("Bepthaymao.Infrastructure.Printing.ReceiptPrintJob", b =>
+                {
+                    b.HasOne("Bepthaymao.Domain.Branches.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_receipt_print_jobs_branches_branch_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

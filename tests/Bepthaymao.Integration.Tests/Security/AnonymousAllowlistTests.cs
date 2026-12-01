@@ -10,7 +10,10 @@ public sealed class AnonymousAllowlistTests
     // Phase 2 (hợp đồng 1.1.0): thực đơn, nội dung quán, chọn cơ sở, đặt/tra/hủy đơn là công khai, có rate limit Public.
     private static readonly string[] _expected = ["receiveSepayWebhook", "receiveTelegramWebhook", "login", "refreshToken", "logout", "listPublicBranches", "getMenu", "getMenuCategories", "getMenuDish", "getShopContent",
         "getShopLegal", "getShopPolicy", "getBranchOptions", "createOrder", "getOrder", "grantOrderAccess", "cancelOrder", "/health/live", "/health/ready",
-        "/openapi/{documentName}.json", "/api/hubs/order", "/api/hubs/order/negotiate"];
+        "/openapi/{documentName}.json", "/api/hubs/order", "/api/hubs/order/negotiate",
+        // Cầu nối máy in: không có tài khoản, xác thực bằng mã thiết bị riêng từng cơ sở (X-Printer-Key, lưu SHA-256,
+        // so sánh thời gian hằng), rate limit Public; mỗi lệnh in chỉ claim một lần.
+        "claimPrinterJob", "acknowledgePrinterJob"];
     [Fact]
     public async Task AnonymousEndpointsAreExactlyTheReviewedAllowlist()
     {

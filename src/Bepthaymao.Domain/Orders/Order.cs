@@ -32,6 +32,7 @@ public enum PaymentStatus
 public sealed class Order : IBranchScoped
 {
     public static readonly TimeSpan PaymentWindow = TimeSpan.FromMinutes(15);
+    public const int InternalNoteMaxLength = 500;
     public const int CancelReasonMaxLength = 200;
 
     private readonly List<OrderItem> _items = [];
@@ -48,6 +49,15 @@ public sealed class Order : IBranchScoped
     public double? DeliveryLng { get; private set; }
     public double? DistanceKm { get; private set; }
     public string? Note { get; private set; }
+    public string? InternalNote { get; private set; }
+
+    public void SetInternalNote(string? value)
+    {
+        string? trimmed = value?.Trim();
+        if (trimmed?.Length > InternalNoteMaxLength)
+            throw new DomainRuleException("internalNote", $"Ghi chú nội bộ tối đa {InternalNoteMaxLength} ký tự.");
+        InternalNote = string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
     public long ItemsTotal { get; private set; }
     public OrderStatus Status { get; private set; }
     public PaymentStatus PaymentStatus { get; private set; }
@@ -260,9 +270,26 @@ public sealed class OrderItem
     public int Quantity { get; private set; }
     public long LineTotal { get; private set; }
 
-    public static OrderItem Create(Guid id, Guid dishId, string dishName, long unitPrice, int quantity)
+    private string? AddonSnapshot { get; set; }
+    public IReadOnlyList<OrderItemAddon> Addons => AddonSnapshot is null ? []
+        : System.Text.Json.JsonSerializer.Deserialize<OrderItemAddon[]>(AddonSnapshot) ?? [];
+
+    public static OrderItem Create(Guid id, Guid dishId, string dishName, long unitPrice, int quantity,
+        IReadOnlyList<OrderItemAddon>? addons = null)
     {
         if (quantity is < 1 or > 99) throw new DomainRuleException("quantity", "Số lượng từ 1 đến 99.");
-        return new() { Id = id, DishId = dishId, DishName = dishName, UnitPrice = unitPrice, Quantity = quantity, LineTotal = unitPrice * quantity };
+        long addonPrice = addons?.Sum(addon => addon.UnitPrice * addon.Quantity) ?? 0;
+        return new()
+        {
+            Id = id,
+            DishId = dishId,
+            DishName = dishName,
+            UnitPrice = unitPrice,
+            Quantity = quantity,
+            LineTotal = (unitPrice + addonPrice) * quantity,
+            AddonSnapshot = addons is { Count: > 0 } ? System.Text.Json.JsonSerializer.Serialize(addons) : null
+        };
     }
 }
+
+public sealed record OrderItemAddon(Guid DishId, string DishName, long UnitPrice, int Quantity);

@@ -46,7 +46,8 @@ public sealed record DishInputData(string Name, string? Description, long Price,
     public DishDetails ToDetails() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId);
 }
 
-public sealed record BranchDishDto(Guid DishId, Guid BranchId, string Name, long Price, string? ImageUrl, DishCategory Category, bool IsAvailable, MenuCategoryDto? CategoryInfo = null);
+public sealed record BranchDishDto(Guid DishId, Guid BranchId, string Name, long Price, string? ImageUrl, DishCategory Category, bool IsAvailable,
+    MenuCategoryDto? CategoryInfo = null, DateTimeOffset? ReenableAt = null);
 
 internal static class MenuRules
 {

@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IShopStore, ShopStore>();
         services.AddScoped<ILegalStore, LegalStore>();
         services.AddScoped<IOrderStore, OrderStore>();
+        services.AddScoped<IReceiptPrinting, Printing.ReceiptPrintingStore>();
         services.AddScoped<IOrderAccessGrants, OrderAccessGrantService>();
         services.AddScoped<IOverviewReader, OverviewReader>();
         services.AddScoped<PaymentMaintenance>();

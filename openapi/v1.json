@@ -1145,6 +1145,182 @@
         ]
       }
     },
+    "/api/v1/manager/orders/{orderId}/internal-note": {
+      "put": {
+        "tags": [
+          "Manager"
+        ],
+        "summary": "Lưu ghi chú nội bộ của đơn",
+        "operationId": "setManagerOrderInternalNote",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderInternalNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/orders/{orderId}/internal-note": {
+      "put": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Lưu ghi chú nội bộ của đơn",
+        "operationId": "setOwnerOrderInternalNote",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderInternalNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/owner/overview": {
       "get": {
         "tags": [
@@ -1655,6 +1831,193 @@
             "description": "Payload Too Large"
           }
         }
+      }
+    },
+    "/api/v1/owner/printing/bridge": {
+      "get": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "downloadPrinterBridge",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/orders/{orderId}/print": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "queueOwnerReceipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueReceiptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/manager/orders/{orderId}/print": {
+      "post": {
+        "tags": [
+          "Manager"
+        ],
+        "summary": "",
+        "operationId": "queueManagerReceipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueReceiptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/orders/{orderId}/receipt-lookup": {
+      "get": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "getOwnerReceiptLookup",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptLookupQr"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/manager/orders/{orderId}/receipt-lookup": {
+      "get": {
+        "tags": [
+          "Manager"
+        ],
+        "summary": "",
+        "operationId": "getManagerReceiptLookup",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptLookupQr"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
       }
     },
     "/api/v1/owner/permissions": {
@@ -7108,6 +7471,325 @@
           }
         ]
       }
+    },
+    "/api/v1/owner/branches/{branchId}/dishes/availability": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Bật/tắt còn món hàng loạt ở một cơ sở của mình",
+        "description": "Theo danh sách món, theo nhóm món, hoặc toàn bộ; tắt có thể hẹn tự bật lại lúc mở cửa lần tới hoặc tại một mốc giờ.",
+        "operationId": "setOwnerDishesAvailability",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkAvailabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkAvailabilityResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/manager/dishes/availability": {
+      "post": {
+        "tags": [
+          "Manager"
+        ],
+        "summary": "Bật/tắt còn món hàng loạt ở cơ sở mình",
+        "description": "Như route Owner, cơ sở là cơ sở đang làm việc.",
+        "operationId": "setManagerDishesAvailability",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkAvailabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkAvailabilityResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/branches/{branchId}/printer": {
+      "get": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "getBranchPrinter",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptPrinterConfiguration"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "saveBranchPrinter",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptPrinterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptPrinterConfiguration"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/branches/{branchId}/printer/key": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "rotateBranchPrinterKey",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptPrinterDeviceKey"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/branches/{branchId}/printer/test": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "",
+        "operationId": "testBranchPrinter",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -7281,6 +7963,13 @@
                 "$ref": "#/components/schemas/MenuCategoryDto"
               }
             ]
+          },
+          "reenableAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -7558,6 +8247,66 @@
         "additionalProperties": false,
         "description": "Đúng bốn trường Quản lý được sửa; thành viên khác (name, isActive, lat, telegramChatId, ngân hàng...) bị từ chối bằng 400."
       },
+      "BulkAvailabilityRequest": {
+        "required": [
+          "isAvailable"
+        ],
+        "type": "object",
+        "properties": {
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "dishIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reenable": {
+            "$ref": "#/components/schemas/ReenableMode"
+          },
+          "reenableAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "dishIds rỗng và categoryId null: mọi món của cơ sở. reenable chỉ dùng khi tắt."
+      },
+      "BulkAvailabilityResult": {
+        "required": [
+          "changed",
+          "reenableAt"
+        ],
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reenableAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "CancelOrderRequest": {
         "required": [
           "code"
@@ -7672,6 +8421,24 @@
         },
         "additionalProperties": false
       },
+      "CreateOrderAddonRequest": {
+        "required": [
+          "dishId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "dishId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "CreateOrderItemRequest": {
         "required": [
           "dishId",
@@ -7686,6 +8453,15 @@
           "quantity": {
             "type": "integer",
             "format": "int32"
+          },
+          "addons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateOrderAddonRequest"
+            }
           }
         },
         "additionalProperties": false
@@ -8583,6 +9359,38 @@
               "null",
               "string"
             ]
+          },
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OrderItemAddon": {
+        "required": [
+          "dishId",
+          "dishName",
+          "unitPrice",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "dishId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dishName": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8609,6 +9417,15 @@
           "lineTotal": {
             "type": "integer",
             "format": "int64"
+          },
+          "addons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OrderItemAddon"
+            }
           }
         }
       },
@@ -9527,6 +10344,111 @@
         ],
         "default": "VietQR"
       },
+      "QueueReceiptRequest": {
+        "required": [
+          "copy"
+        ],
+        "type": "object",
+        "properties": {
+          "copy": {
+            "$ref": "#/components/schemas/ReceiptCopy"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReceiptCopy": {
+        "enum": [
+          "Customer",
+          "Kitchen",
+          "Both"
+        ]
+      },
+      "ReceiptLookupQr": {
+        "required": [
+          "imageUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReceiptPrinterConfiguration": {
+        "required": [
+          "settings",
+          "hasDeviceKey"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/ReceiptPrinterSettings"
+          },
+          "hasDeviceKey": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReceiptPrinterDeviceKey": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "ReceiptPrinterMode": {
+        "enum": [
+          "Browser",
+          "Lan",
+          "Usb"
+        ]
+      },
+      "ReceiptPrinterSettings": {
+        "required": [
+          "mode",
+          "width",
+          "copy",
+          "target",
+          "printOnPayment"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/ReceiptPrinterMode"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copy": {
+            "$ref": "#/components/schemas/ReceiptCopy"
+          },
+          "target": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "printOnPayment": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReenableMode": {
+        "enum": [
+          "None",
+          "NextOpening",
+          "At"
+        ],
+        "default": "None"
+      },
       "ResetManagerPasswordRequest": {
         "required": [
           "newPassword"
@@ -9608,6 +10530,21 @@
             ]
           }
         }
+      },
+      "SetOrderInternalNoteRequest": {
+        "required": [
+          "internalNote"
+        ],
+        "type": "object",
+        "properties": {
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "ShopContentDto": {
         "required": [

@@ -16,7 +16,11 @@ namespace Bepthaymao.Api.Endpoints.Orders;
 public sealed record BranchOptionsRequest([property: JsonRequired] IReadOnlyList<Guid> DishIds, double? DeliveryLat = null, double? DeliveryLng = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CreateOrderItemRequest([property: JsonRequired] Guid DishId, [property: JsonRequired] int Quantity);
+public sealed record CreateOrderAddonRequest([property: JsonRequired] Guid DishId, [property: JsonRequired] int Quantity);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record CreateOrderItemRequest([property: JsonRequired] Guid DishId, [property: JsonRequired] int Quantity,
+    IReadOnlyList<CreateOrderAddonRequest>? Addons = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateOrderRequest(
@@ -38,6 +42,9 @@ public sealed record GrantOrderAccessRequest([property: JsonRequired] string Pho
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ChangeOrderStatusRequest([property: JsonRequired] OrderStatus To, CancelReasonCode? ReasonCode = null, string? Reason = null);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SetOrderInternalNoteRequest([property: JsonRequired] string? InternalNote);
 
 public static class OrderEndpoints
 {
@@ -64,7 +71,8 @@ public static class OrderEndpoints
             int windowSeconds = configuration.GetValue("Orders:DuplicateWindowSeconds", 120);
             OrderCreatedResult result = await handler.Handle(new(request.CustomerName, request.CustomerPhone, request.DeliveryAddress, request.BranchId,
                 request.DeliveryLat, request.DeliveryLng, request.Note, request.NextDayAcknowledged,
-                [.. (request.Items ?? []).Select(item => new CreateOrderItemData(item.DishId, item.Quantity))], parsedKey, windowSeconds), cancellationToken);
+                [.. (request.Items ?? []).Select(item => new CreateOrderItemData(item.DishId, item.Quantity,
+                    item.Addons?.Select(addon => new CreateOrderAddonData(addon?.DishId ?? Guid.Empty, addon?.Quantity ?? 0)).ToArray()))], parsedKey, windowSeconds), cancellationToken);
             OrderAccessCookie.Append(context.Response, OrderAccessCookie.Read(context.Request), result.Access);
             if (result.Replayed)
             {
@@ -138,6 +146,20 @@ public static class OrderEndpoints
             .ProducesOwnerProblems()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        v1.MapPut("/manager/orders/{orderId:guid}/internal-note", async (Guid orderId, SetOrderInternalNoteRequest request,
+            [FromServices] ICommandHandler<SetOrderInternalNoteCommand, OrderDto> handler, CancellationToken token) =>
+            TypedResults.Ok(await handler.Handle(new(orderId, request.InternalNote), token)))
+            .WithName("setManagerOrderInternalNote").WithTags("Manager").WithSummary("Lưu ghi chú nội bộ của đơn")
+            .RequireAuthorization(PolicyNames.ManagerOnly)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        v1.MapPut("/owner/orders/{orderId:guid}/internal-note", async (Guid orderId, SetOrderInternalNoteRequest request,
+            [FromServices] ICommandHandler<SetOrderInternalNoteCommand, OrderDto> handler, CancellationToken token) =>
+            TypedResults.Ok(await handler.Handle(new(orderId, request.InternalNote), token)))
+            .WithName("setOwnerOrderInternalNote").WithTags("Owner").WithSummary("Lưu ghi chú nội bộ của đơn")
+            .RequireAuthorization(PolicyNames.OwnerOnly)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         v1.MapGet("/owner/overview", async ([FromQuery] Guid? branchId, [FromServices] IQueryHandler<GetOverviewQuery, OverviewDto> handler,
             CancellationToken cancellationToken) => TypedResults.Ok(await handler.Handle(new(branchId), cancellationToken)))
             .WithName("getOwnerOverview").WithTags("Owner").WithSummary("Tổng quan hôm nay của mọi cơ sở mình sở hữu, hoặc một cơ sở")

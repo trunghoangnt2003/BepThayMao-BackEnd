@@ -14,7 +14,15 @@ public sealed record BranchOptionsQuery(double? DeliveryLat, double? DeliveryLng
 public sealed record BranchOptionDto(Guid BranchId, string Name, string Address, string OpenTime, string CloseTime, double? DistanceKm,
     bool IsOpenNow, bool NextDayWarning, bool IsSuggested, bool AcceptsOrders, IReadOnlyList<Guid> UnavailableDishIds);
 
-public sealed record CreateOrderItemData(Guid DishId, int Quantity);
+public sealed record CreateOrderAddonData(Guid DishId, int Quantity);
+
+public sealed record CreateOrderItemData(Guid DishId, int Quantity, IReadOnlyList<CreateOrderAddonData>? Addons = null)
+{
+    internal IEnumerable<Guid> DishIds() => (Addons ?? []).Select(addon => addon.DishId).Prepend(DishId);
+
+    internal string AddonKey() => string.Join(';', (Addons ?? []).OrderBy(addon => addon.DishId)
+        .Select(addon => $"{addon.DishId}:{addon.Quantity}"));
+}
 
 public sealed record CreateOrderCommand(string CustomerName, string CustomerPhone, string DeliveryAddress, Guid BranchId,
     double? DeliveryLat, double? DeliveryLng, string? Note, bool NextDayAcknowledged, IReadOnlyList<CreateOrderItemData> Items,
@@ -57,7 +65,13 @@ internal sealed class CreateOrderCommandValidator : AbstractValidator<CreateOrde
         RuleFor(command => command.BranchId).NotEmpty().WithMessage("Chọn một cơ sở nhận đơn.");
         RuleFor(command => command.Items).NotEmpty().WithMessage("Chọn ít nhất một món để tiếp tục.");
         RuleForEach(command => command.Items).ChildRules(item =>
-            item.RuleFor(value => value.Quantity).InclusiveBetween(1, 99).WithMessage("Số lượng từ 1 đến 99."));
+            {
+                item.RuleFor(value => value.Quantity).InclusiveBetween(1, 99).WithMessage("Số lượng từ 1 đến 99.");
+                item.RuleFor(value => value.Addons).Must(addons => addons is null || (addons.Count <= 10
+                    && addons.All(addon => addon is not null && addon.DishId != Guid.Empty && addon.Quantity is >= 1 and <= 99)
+                    && addons.Select(addon => addon.DishId).Distinct().Count() == addons.Count))
+                    .WithMessage("Chọn tối đa 10 món kèm khác nhau, mỗi món từ 1 đến 99 phần.");
+            });
         RuleFor(command => command).Must(command => (command.DeliveryLat is null) == (command.DeliveryLng is null))
             .WithName("deliveryLat").WithMessage("Gửi đủ cả vĩ độ và kinh độ.");
     }
@@ -142,14 +156,14 @@ internal sealed class CreateOrderCommandHandler(IMenuStore menu, IOrderStore ord
             ?? throw new ConflictException("branchId", "Cơ sở này hiện không nhận đơn. Hãy chọn cơ sở khác.");
         if (!branch.AcceptsOrders) throw new ConflictException("branchId", "Cơ sở này tạm chưa nhận đơn. Hãy chọn cơ sở khác.");
         Dictionary<Guid, Dish> dishes = snapshot.Dishes.ToDictionary(dish => dish.Id);
-        Guid[] missing = [.. command.Items.Select(item => item.DishId).Distinct()
+        Guid[] missing = [.. command.Items.SelectMany(item => item.DishIds()).Distinct()
             .Where(id => !dishes.TryGetValue(id, out Dish? dish) || !MenuRules.IsAvailableAt(dish, branch, snapshot.Unavailable))];
         if (missing.Length > 0) throw new DishesUnavailableException(missing);
         bool open = OpeningHours.IsOpen(branch.OpenTime, branch.CloseTime, now);
         if (!open && !command.NextDayAcknowledged)
             throw new ConflictException("nextDayAcknowledged", "Hãy xác nhận để đặt đơn giao vào ngày hôm sau.");
-        OrderItem[] items = [.. command.Items.GroupBy(item => item.DishId).Select(group =>
-            OrderItem.Create(Guid.CreateVersion7(), group.Key, dishes[group.Key].Name, dishes[group.Key].Price, Math.Min(99, group.Sum(item => item.Quantity))))];
+        OrderItem[] items = [.. command.Items.GroupBy(item => (item.DishId, Key: item.AddonKey()))
+            .Select(group => CreateLine(group.First(), Math.Min(99, group.Sum(item => item.Quantity)), dishes))];
         double? distance = command.DeliveryLat is double lat && command.DeliveryLng is double lng ? Distance.HaversineKm(lat, lng, branch.Lat, branch.Lng) : null;
         string code = await NewCodeAsync(cancellationToken);
         Order order = Order.Place(Guid.CreateVersion7(), code, branch.Id,
@@ -158,6 +172,19 @@ internal sealed class CreateOrderCommandHandler(IMenuStore menu, IOrderStore ord
         order.CapturePaymentDestination(branch.BankCode!, branch.BankAccountNo!);
         orders.Add(order);
         return new(Created(order, branch.Name, branch.BankCode!, branch.BankAccountNo!, branch.QrProvider), grants.Issue(order.Id), Replayed: false);
+    }
+
+    private static OrderItem CreateLine(CreateOrderItemData line, int quantity, Dictionary<Guid, Dish> dishes)
+    {
+        Dish main = dishes[line.DishId];
+        OrderItemAddon[] addons = [.. (line.Addons ?? []).OrderBy(addon => addon.DishId).Select(addon =>
+        {
+            Dish dish = dishes[addon.DishId];
+            if (dish.Id == main.Id || dish.CategoryDefinition?.IsAddon != true || main.CategoryDefinition?.IsAddon == true)
+                throw new ConflictException("items", "Chọn món kèm hợp lệ cho từng món chính.");
+            return new OrderItemAddon(dish.Id, dish.Name, dish.Price, addon.Quantity);
+        })];
+        return OrderItem.Create(Guid.CreateVersion7(), main.Id, main.Name, main.Price, quantity, addons);
     }
 
     private OrderCreatedDto Created(Order order, string branchName, string bankCode, string accountNo, Bepthaymao.Domain.Branches.QrProvider provider)
