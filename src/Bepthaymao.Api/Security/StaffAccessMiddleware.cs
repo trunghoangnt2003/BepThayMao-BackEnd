@@ -45,7 +45,13 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    internal static string? PermissionFor(string? operation, PathString path) => operation switch
+    // /page và /export của danh sách admin dùng đúng quyền đọc của endpoint danh sách gốc.
+    internal static string? PermissionFor(string? operation, PathString path) => PermissionForOperation(
+        operation is not null && operation.EndsWith("Page", StringComparison.Ordinal) ? operation[..^4]
+        : operation is not null && operation.EndsWith("Export", StringComparison.Ordinal) ? operation[..^6]
+        : operation, path);
+
+    private static string? PermissionForOperation(string? operation, PathString path) => operation switch
     {
         "getMyStaffAccess" => "",
         "getPermissionCatalog" => "roles.manage",

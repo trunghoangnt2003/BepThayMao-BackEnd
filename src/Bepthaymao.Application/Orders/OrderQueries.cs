@@ -105,6 +105,32 @@ internal sealed class CancelOrderCommandHandler(IOrderStore store, IOrderAccessG
     }
 }
 
+/// <summary>Trang đơn cho danh sách admin: lọc ngày theo giờ Việt Nam, tìm theo mã đơn, số điện thoại, tên khách.</summary>
+public sealed record SearchOrdersQuery(Guid? BranchId, OrderStatus? Status, PaymentStatus? PaymentStatus, DateOnly? From, DateOnly? To,
+    string? Q, int Skip, int Take) : IQuery<OrderPageDto>;
+
+internal sealed class SearchOrdersQueryHandler(ICurrentUser currentUser, IBranchRepository branches, IOrderStore store)
+    : IQueryHandler<SearchOrdersQuery, OrderPageDto>
+{
+    public async Task<OrderPageDto> Handle(SearchOrdersQuery query, CancellationToken cancellationToken)
+    {
+        Guid? branchId = await ListOrdersQueryHandler.ScopeAsync(currentUser, branches, query.BranchId, cancellationToken);
+        OrderSearch search = new(branchId, query.Status, query.PaymentStatus, StartOf(query.From), StartOf(query.To?.AddDays(1)), query.Q);
+        (IReadOnlyList<Order> orders, int total) = await store.SearchAsync(search, query.Skip, query.Take, cancellationToken);
+        IReadOnlyDictionary<Guid, OrderBranchInfo> names = await store.BranchesAsync(orders.Select(order => order.BranchId).Distinct(), cancellationToken);
+        return new([.. orders.Select(order => order.ToDto(names.TryGetValue(order.BranchId, out OrderBranchInfo? info) ? info.Name : "", includeCustomer: true))],
+            total);
+    }
+
+    private static DateTimeOffset? StartOf(DateOnly? day)
+    {
+        if (day is not DateOnly value) return null;
+        DateTimeOffset local = OpeningHours.ToLocal(DateTimeOffset.UtcNow);
+        DateTimeOffset start = new(value.ToDateTime(TimeOnly.MinValue), local.Offset);
+        return start.ToUniversalTime();
+    }
+}
+
 internal sealed class ListOrdersQueryHandler(ICurrentUser currentUser, IBranchRepository branches, IOrderStore store)
     : IQueryHandler<ListOrdersQuery, IReadOnlyList<OrderDto>>
 {
@@ -112,20 +138,23 @@ internal sealed class ListOrdersQueryHandler(ICurrentUser currentUser, IBranchRe
 
     public async Task<IReadOnlyList<OrderDto>> Handle(ListOrdersQuery query, CancellationToken cancellationToken)
     {
-        Guid? branchId;
-        if (currentUser.BranchId is Guid managerBranch) branchId = managerBranch;
-        else
-        {
-            Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
-            branchId = query.BranchId;
-            if (branchId is Guid requested)
-            {
-                Branch? branch = await branches.FindAsync(requested, cancellationToken);
-                if (branch is null || branch.OwnerId != ownerId) throw new ForbiddenException();
-            }
-        }
+        Guid? branchId = await ScopeAsync(currentUser, branches, query.BranchId, cancellationToken);
         IReadOnlyList<Order> orders = await store.ListAsync(branchId, query.Status, query.PaymentStatus, Math.Max(1, query.Page), _pageSize, cancellationToken);
         IReadOnlyDictionary<Guid, OrderBranchInfo> names = await store.BranchesAsync(orders.Select(order => order.BranchId).Distinct(), cancellationToken);
         return [.. orders.Select(order => order.ToDto(names.TryGetValue(order.BranchId, out OrderBranchInfo? info) ? info.Name : "", includeCustomer: true))];
+    }
+
+    /// <summary>Quản lý bị khóa vào cơ sở mình; Owner chỉ chọn được cơ sở của mình (khác → 403).</summary>
+    internal static async Task<Guid?> ScopeAsync(ICurrentUser currentUser, IBranchRepository branches, Guid? requested,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.BranchId is Guid managerBranch) return managerBranch;
+        Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
+        if (requested is Guid id)
+        {
+            Branch? branch = await branches.FindAsync(id, cancellationToken);
+            if (branch is null || branch.OwnerId != ownerId) throw new ForbiddenException();
+        }
+        return requested;
     }
 }
