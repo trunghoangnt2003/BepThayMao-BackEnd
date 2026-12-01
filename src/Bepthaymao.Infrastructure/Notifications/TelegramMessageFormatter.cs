@@ -28,6 +28,9 @@ public static class TelegramMessageFormatter
             sb.Append("• ").Append(WebUtility.HtmlEncode(item.DishName))
                 .Append(" x").Append(item.Quantity)
                 .Append(" (").Append(FormatVnd(item.LineTotal)).Append(")\n");
+            foreach (OrderItemAddon addon in item.Addons)
+                sb.Append("  + ").Append(WebUtility.HtmlEncode(addon.DishName))
+                    .Append(" x").Append(addon.Quantity).Append(" mỗi suất\n");
         }
         sb.Append("<b>Tổng tiền món: ").Append(FormatVnd(order.ItemsTotal)).Append("</b>");
         return sb.ToString();

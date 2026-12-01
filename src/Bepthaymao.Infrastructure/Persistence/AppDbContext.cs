@@ -13,6 +13,7 @@ using Bepthaymao.Domain.Shop;
 using Bepthaymao.Domain.Telegram;
 using Bepthaymao.Domain.Owners;
 using Bepthaymao.Infrastructure.Identity;
+using Bepthaymao.Infrastructure.Printing;
 using Bepthaymao.Infrastructure.Persistence.Orders;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -57,6 +58,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
     public DbSet<TelegramUserLink> TelegramUserLinks => Set<TelegramUserLink>();
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
     public DbSet<TelegramMessage> TelegramMessages => Set<TelegramMessage>();
+    internal DbSet<BranchReceiptPrinter> ReceiptPrinters => Set<BranchReceiptPrinter>();
+    internal DbSet<ReceiptPrintJob> ReceiptPrintJobs => Set<ReceiptPrintJob>();
     public const string BranchScope = "BranchScope";
     /// <summary>Bộ lọc bỏ danh mục và vai trò đã xóa mềm.</summary>
     public const string NotDeleted = "NotDeleted";
@@ -71,6 +74,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<BranchReceiptPrinter>();
+        builder.Entity<ReceiptPrintJob>();
         MethodInfo applyBranchScope = typeof(AppDbContext).GetMethod(nameof(ApplyBranchScope), BindingFlags.NonPublic | BindingFlags.Instance)!;
         foreach (Type clrType in builder.Model.GetEntityTypes().Select(entityType => entityType.ClrType)
                      .Where(type => typeof(IBranchScoped).IsAssignableFrom(type)).ToList())
@@ -215,6 +220,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             state.HasOne<Branch>().WithMany().HasForeignKey(value => value.BranchId).OnDelete(DeleteBehavior.Cascade);
             state.HasOne<Dish>().WithMany().HasForeignKey(value => value.DishId).OnDelete(DeleteBehavior.Cascade);
             state.HasIndex(value => new { value.BranchId, value.IsAvailable });
+            state.HasIndex(value => value.ReenableAt).HasFilter("reenable_at IS NOT NULL");
         });
         builder.Entity<ShopBanner>(banner =>
         {
@@ -266,6 +272,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             order.Property(value => value.CustomerPhone).HasMaxLength(15);
             order.Property(value => value.DeliveryAddress).HasMaxLength(300);
             order.Property(value => value.Note).HasMaxLength(500);
+            order.Property(value => value.InternalNote).HasMaxLength(Order.InternalNoteMaxLength);
             order.Property(value => value.CancelReason).HasMaxLength(Order.CancelReasonMaxLength);
             order.Property(value => value.CancellationKind).HasConversion<string>().HasMaxLength(20);
             order.Property(value => value.CancelReasonCode).HasConversion<string>().HasMaxLength(32);
@@ -383,12 +390,33 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             change.HasIndex(value => new { value.OrderId, value.At });
             change.HasOne<Order>().WithMany().HasForeignKey(value => value.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
+        builder.Entity<BranchReceiptPrinter>(printer =>
+        {
+            printer.ToTable("branch_receipt_printers");
+            printer.HasKey(value => value.BranchId);
+            printer.Property(value => value.BranchId).ValueGeneratedNever();
+            printer.Property(value => value.Target).HasMaxLength(250);
+            printer.Property(value => value.KeyHash).HasMaxLength(64);
+            printer.HasOne<Branch>().WithMany().HasForeignKey(value => value.BranchId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ReceiptPrintJob>(job =>
+        {
+            job.ToTable("receipt_print_jobs");
+            job.HasKey(value => value.Id);
+            job.Property(value => value.Id).ValueGeneratedNever();
+            job.Property(value => value.Target).HasMaxLength(250);
+            job.HasIndex(value => new { value.BranchId, value.CreatedAt }).HasFilter("claimed_at IS NULL");
+            job.HasIndex(value => value.PaymentEventId).IsUnique().HasFilter("payment_event_id IS NOT NULL");
+            job.HasOne<Branch>().WithMany().HasForeignKey(value => value.BranchId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<OrderItem>(item =>
         {
             item.ToTable("order_items", table => table.HasCheckConstraint("ck_order_items_quantity", "quantity BETWEEN 1 AND 99"));
             item.HasKey(value => value.Id);
             item.Property(value => value.Id).ValueGeneratedNever();
             item.Property(value => value.DishName).HasMaxLength(Dish.NameMaxLength);
+            item.Ignore(value => value.Addons);
+            item.Property<string>("AddonSnapshot").HasColumnType("jsonb");
             item.HasOne<Dish>().WithMany().HasForeignKey(value => value.DishId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<OrderAccessGrant>(grant =>

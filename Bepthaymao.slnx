@@ -4,6 +4,7 @@
     <Project Path="src/Bepthaymao.Application/Bepthaymao.Application.csproj" />
     <Project Path="src/Bepthaymao.Domain/Bepthaymao.Domain.csproj" />
     <Project Path="src/Bepthaymao.Infrastructure/Bepthaymao.Infrastructure.csproj" />
+    <Project Path="src/Bepthaymao.PrinterBridge/Bepthaymao.PrinterBridge.csproj" />
     <Project Path="src/Bepthaymao.Worker/Bepthaymao.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -1,3 +1,4 @@
+using Bepthaymao.Application.Orders;
 using System.Text.Json;
 using Bepthaymao.Domain.Branches;
 using Bepthaymao.Domain.Events;
@@ -7,15 +8,18 @@ using Bepthaymao.Infrastructure.Telegram;
 using Bepthaymao.Infrastructure.Messaging;
 using Bepthaymao.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 
 namespace Bepthaymao.Infrastructure.Notifications;
 
 /// <summary>Tiêu thụ hàng đợi <c>notifier.q</c>: gửi tin Telegram cho group cơ sở, ghi sổ <c>notifications</c> và bảo vệ idempotent qua <c>inbox_messages</c>.</summary>
-public sealed class NotifierConsumer(
+public sealed partial class NotifierConsumer(
     AppDbContext db,
     ITelegramSender telegramSender,
-    TimeProvider clock)
+    TimeProvider clock,
+    IReceiptPrinting? receipts = null,
+    ILogger<NotifierConsumer>? logger = null)
 {
     private static readonly JsonSerializerOptions _json = JsonSerializerOptions.Web;
     private readonly TelegramOrderMessenger _messenger = new(db, telegramSender, clock);
@@ -67,6 +71,16 @@ public sealed class NotifierConsumer(
         {
             await MarkInboxOnlyAsync(envelope.EventId, token);
             return;
+        }
+
+        if (envelope.Type == "order.paid" && receipts is not null)
+        {
+            // In tự động là phụ: lỗi dựng phiếu không được chặn tin Telegram báo đơn (nhân viên vẫn in lại tay được).
+            try { await receipts.QueueAutomaticAsync(envelope.EventId, order, branch, token); }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (logger is not null) LogAutoPrintFailed(logger, order.Code, exception);
+            }
         }
 
         (NotificationType type, string html, int? waitedMinutes) = BuildMessage(envelope, order, branch);
@@ -212,4 +226,7 @@ public sealed class NotifierConsumer(
         }
         await tx.CommitAsync(token);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Không xếp được lệnh in tự động cho đơn {OrderCode}.")]
+    private static partial void LogAutoPrintFailed(ILogger logger, string orderCode, Exception exception);
 }

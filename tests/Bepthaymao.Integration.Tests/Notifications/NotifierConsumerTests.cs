@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Bepthaymao.Application.Orders;
 using Bepthaymao.Domain.Events;
 using Bepthaymao.Domain.Orders;
 using Bepthaymao.Infrastructure.Notifications;
@@ -51,6 +52,21 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         public Task SetWebhookAsync(string url, string secret, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
+    /// <summary>Dựng phiếu luôn lỗi (font hỏng...); các thao tác khác không dùng trong consumer.</summary>
+    private sealed class BrokenPrinting : IReceiptPrinting
+    {
+        public Task QueueAutomaticAsync(Guid eventId, Order order, Bepthaymao.Domain.Branches.Branch branch, CancellationToken token) =>
+            throw new InvalidOperationException("font hỏng");
+        public Task<ReceiptPrinterConfiguration> GetAsync(Guid branchId, CancellationToken token) => throw new NotSupportedException();
+        public Task<ReceiptPrinterConfiguration> SaveAsync(Guid branchId, ReceiptPrinterSettings settings, CancellationToken token) => throw new NotSupportedException();
+        public Task<ReceiptPrinterDeviceKey> RotateKeyAsync(Guid branchId, CancellationToken token) => throw new NotSupportedException();
+        public Task QueueTestAsync(Guid branchId, CancellationToken token) => throw new NotSupportedException();
+        public Task<ReceiptLookupQr> GetLookupQrAsync(Guid orderId, CancellationToken token) => throw new NotSupportedException();
+        public Task QueueOrderAsync(Guid orderId, ReceiptCopy copy, CancellationToken token) => throw new NotSupportedException();
+        public Task<ReceiptPrintPacket?> ClaimAsync(Guid branchId, string key, CancellationToken token) => throw new NotSupportedException();
+        public Task AcknowledgeAsync(Guid branchId, string key, Guid jobId, bool sent, CancellationToken token) => throw new NotSupportedException();
+    }
+
     private static byte[] Envelope(Guid eventId, string type, object data) =>
         JsonSerializer.SerializeToUtf8Bytes(new { eventId, type, occurredAt = DateTimeOffset.UtcNow, version = 1, data }, JsonSerializerOptions.Web);
 
@@ -84,6 +100,22 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         Assert.Contains(order.Code, html, StringComparison.Ordinal);
         Notification saved = Assert.Single(await NotificationsAsync(order.Id));
         Assert.Equal((NotificationType.OrderNew, NotificationStatus.Sent), (saved.Type, saved.Status));
+    }
+
+    [Fact]
+    public async Task PaidEventStillSendsTelegramWhenAutomaticPrintingFails()
+    {
+        await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
+        Order order = await NotificationWorld.PlacePaidAsync(_world);
+        StubSender sender = new();
+        BrokenPrinting printing = new();
+
+        using IServiceScope scope = _world.OpenScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await new NotifierConsumer(db, sender, _world.Clock, printing)
+            .ProcessAsync(Envelope(Guid.NewGuid(), "order.paid", new { orderId = order.Id }), 0, Token);
+
+        Assert.Contains(order.Code, Assert.Single(sender.Sent).Html, StringComparison.Ordinal);
     }
 
     [Fact]

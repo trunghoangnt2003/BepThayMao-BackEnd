@@ -62,12 +62,16 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
         "listManagerOrders" or "listOwnerOrders" or "listManagerNotifications" or "listOwnerNotifications" => "orders.read",
         "changeOrderStatus" or "changeOwnerOrderStatus" => "orders.process|orders.cancel",
         "getOwnerOverview" or "getManagerOverview" or "listOwnerPayments" or "listManagerPayments" => "reports.read",
+        "setOwnerOrderInternalNote" or "setManagerOrderInternalNote" => "orders.process",
+        "getBranchPrinter" or "saveBranchPrinter" or "rotateBranchPrinterKey" or "testBranchPrinter" or "downloadPrinterBridge" => "branches.manage",
+        "getOwnerReceiptLookup" or "getManagerReceiptLookup" => "orders.read",
+        "queueOwnerReceipt" or "queueManagerReceipt" => "orders.process",
         "confirmOrderPayment" => "payments.confirm",
         "listOwnerBranches" or "getOwnerBranch" or "getManagerBranchSettings" => "branches.read",
         "updateManagerBranchSettings" => "branches.update",
         "createOwnerBranch" or "updateOwnerBranch" or "resetBranchManagerPassword" => "branches.manage",
         "listManagerDishes" or "listOwnerBranchDishes" => "stock.read",
-        "setManagerDishAvailability" or "setOwnerDishAvailability" => "stock.update",
+        "setManagerDishAvailability" or "setOwnerDishAvailability" or "setManagerDishesAvailability" or "setOwnerDishesAvailability" => "stock.update",
         "listOwnerDishes" or "createOwnerDish" or "updateOwnerDish" or "deleteOwnerDish" or "presignMediaUpload"
             or "listOwnerCategories" or "createOwnerCategory" or "updateOwnerCategory" or "deleteOwnerCategory" => "menu.manage",
         "listOwnerBanners" or "createOwnerBanner" or "updateOwnerBanner" or "deleteOwnerBanner" or "updateOwnerAbout"

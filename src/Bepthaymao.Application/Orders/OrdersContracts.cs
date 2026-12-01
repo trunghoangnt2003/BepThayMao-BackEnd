@@ -42,7 +42,7 @@ public interface IPaymentQrService
     string CreateQrUrl(string bankCode, string accountNo, long amount, string transferContent, QrProvider provider = QrProvider.VietQR);
 }
 
-public sealed record OrderItemDto(string DishName, long UnitPrice, int Quantity, long LineTotal);
+public sealed record OrderItemDto(string DishName, long UnitPrice, int Quantity, long LineTotal, IReadOnlyList<OrderItemAddon>? Addons = null);
 
 /// <summary>Bộ lọc danh sách đơn admin; mốc thời gian là UTC, <c>CreatedBefore</c> không bao gồm.</summary>
 public sealed record OrderSearch(Guid? BranchId, OrderStatus? Status, PaymentStatus? PaymentStatus,
@@ -55,7 +55,9 @@ public sealed record OrderDto(Guid Id, string Code, Guid BranchId, string Branch
     IReadOnlyList<OrderItemDto> Items, DateTimeOffset CreatedAt, string? CustomerName, string? CustomerPhone, string? DeliveryAddress, string? Note,
     DateTimeOffset? PaidAt = null, CancellationKind? CancellationKind = null, bool Overpaid = false, long OverpaidAmount = 0,
     DateTimeOffset? PaidRecordedAt = null, DateTimeOffset? AcceptedAt = null, DateTimeOffset? CompletedAt = null,
-    DateTimeOffset? AbandonedAlertedAt = null, CancelReasonCode? CancelReasonCode = null, string? CancelReason = null);
+    DateTimeOffset? AbandonedAlertedAt = null, CancelReasonCode? CancelReasonCode = null, string? CancelReason = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? InternalNote = null);
 
 public sealed record PaymentDto(string QrUrl, long Amount, string TransferContent, DateTimeOffset ExpiresAt);
 
@@ -71,12 +73,13 @@ public static class OrderMapping
     public static OrderDto ToDto(this Order order, string branchName, bool includeCustomer) => new(order.Id, order.Code, order.BranchId, branchName,
         order.Status, order.PaymentStatus, order.IsNextDay, order.DeliveryDate, order.DistanceKm, order.ItemsTotal, order.ExpiresAt,
         order.PaymentStatus == PaymentStatus.LatePaid,
-        [.. order.Items.Select(item => new OrderItemDto(item.DishName, item.UnitPrice, item.Quantity, item.LineTotal))], order.CreatedAt,
+        [.. order.Items.Select(item => new OrderItemDto(item.DishName, item.UnitPrice, item.Quantity, item.LineTotal, item.Addons))], order.CreatedAt,
         includeCustomer ? order.CustomerName : null, includeCustomer ? order.CustomerPhone : null,
         includeCustomer ? order.DeliveryAddress : null, includeCustomer ? order.Note : null,
         order.PaidAt, order.CancellationKind, order.Overpaid, includeCustomer ? order.OverpaidAmount : 0,
         order.PaidRecordedAt, order.AcceptedAt, order.CompletedAt, order.AbandonedAlertedAt,
-        includeCustomer ? order.CancelReasonCode : null, includeCustomer ? order.CancelReason : null);
+        includeCustomer ? order.CancelReasonCode : null, includeCustomer ? order.CancelReason : null,
+        includeCustomer ? order.InternalNote : null);
 }
 
 public static class PhoneNumbers
@@ -152,10 +155,11 @@ public static class OrderDedupe
 {
     public static string ComputeHash(string normalizedPhone, Guid branchId, IReadOnlyList<CreateOrderItemData> items)
     {
-        string itemsPart = string.Join(',', items.GroupBy(item => item.DishId)
-            .Select(group => (DishId: group.Key, Quantity: group.Sum(item => item.Quantity)))
-            .OrderBy(pair => pair.DishId)
-            .Select(pair => $"{pair.DishId}:{pair.Quantity}"));
+        string itemsPart = string.Join(',', items.GroupBy(item => (item.DishId, Addons: item.AddonKey()))
+            .OrderBy(group => group.Key.DishId).ThenBy(group => group.Key.Addons, StringComparer.Ordinal)
+            .Select(group => group.Key.Addons.Length == 0
+                ? $"{group.Key.DishId}:{group.Sum(item => item.Quantity)}"
+                : $"{group.Key.DishId}:{group.Sum(item => item.Quantity)}[{group.Key.Addons}]"));
         string fingerprint = $"{normalizedPhone}|{branchId}|{itemsPart}";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)));
     }

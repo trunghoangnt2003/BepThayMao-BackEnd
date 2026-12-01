@@ -48,7 +48,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<StaffAccessMiddleware>();
 app.UseAuthorization();
-app.NewVersionedApi("Bepthaymao").MapGroup("/api/v{version:apiVersion}").HasApiVersion(1.0).MapPublicBranchesEndpoints().MapAuthEndpoints().MapStaffAdministrationEndpoints().MapOwnerBranchesEndpoints().MapManagerBranchSettingsEndpoints().MapMenuEndpoints().MapCategoryEndpoints().MapMediaEndpoints().MapOrderEndpoints().MapPaymentEndpoints().MapNotificationEndpoints().MapTelegramWebhookEndpoints().MapTelegramAdminEndpoints().MapAdminListEndpoints();
+app.NewVersionedApi("Bepthaymao").MapGroup("/api/v{version:apiVersion}").HasApiVersion(1.0).MapPublicBranchesEndpoints().MapAuthEndpoints().MapStaffAdministrationEndpoints().MapOwnerBranchesEndpoints().MapManagerBranchSettingsEndpoints().MapMenuEndpoints().MapCategoryEndpoints().MapMediaEndpoints().MapOrderEndpoints().MapPaymentEndpoints().MapNotificationEndpoints().MapTelegramWebhookEndpoints().MapTelegramAdminEndpoints().MapAdminListEndpoints().MapStockBulkEndpoints().MapReceiptPrintingEndpoints();
 app.MapHub<StaffHub>("/api/hubs/staff").RequireRateLimiting(RateLimitPolicies.Public);
 app.MapHub<OrderHub>("/api/hubs/order").RequireRateLimiting(RateLimitPolicies.Public);
 app.MapOpenApi().WithDocumentPerVersion().AllowAnonymous();
