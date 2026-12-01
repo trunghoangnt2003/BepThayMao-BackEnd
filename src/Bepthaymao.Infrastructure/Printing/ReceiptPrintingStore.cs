@@ -55,7 +55,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
     {
         Branch branch = await RequireBranchAsync(branchId, token);
         BranchReceiptPrinter printer = await RequireEnabledAsync(branchId, token);
-        await SaveJobAsync(printer, branch.Name, null, ReceiptCopy.Customer, token);
+        await SaveJobAsync(printer, branch, null, ReceiptCopy.Customer, token);
     }
 
     public async Task<byte[]> PreviewAsync(Guid branchId, int width, ReceiptCopy copy, CancellationToken token)
@@ -64,7 +64,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
         if (width is not (58 or 80) || !Enum.IsDefined(copy)) throw InvalidSettings("Chọn khổ 58 hoặc 80 mm và loại phiếu hợp lệ.");
         Order sample = EscPosReceipt.SampleOrder(clock.GetUtcNow());
         byte[] escpos = EscPosReceipt.Render(new(ReceiptPrinterMode.Lan, width, copy, null, false), branch.Name, sample,
-            LookupUri(sample.Code), configuration["Receipts:LogoPath"], configuration["Receipts:FontPath"]);
+            LookupUri(sample.Code), configuration["Receipts:LogoPath"], configuration["Receipts:FontPath"], branch.Address, branch.Phone);
         return EscPosPreview.ToPng(escpos, width == 58 ? 384 : 576);
     }
 
@@ -85,7 +85,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
         Order order = await db.Orders.Include(value => value.Items).SingleOrDefaultAsync(value => value.Id == orderId, token) ?? throw new NotFoundException();
         Branch branch = await RequireBranchAsync(order.BranchId, token);
         BranchReceiptPrinter printer = await RequireEnabledAsync(branch.Id, token);
-        await SaveJobAsync(printer, branch.Name, order, copy, token);
+        await SaveJobAsync(printer, branch, order, copy, token);
     }
 
     public async Task QueueAutomaticAsync(Guid eventId, Order order, Branch branch, CancellationToken token)
@@ -93,7 +93,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
         BranchReceiptPrinter? printer = await LoadAsync(branch.Id, token);
         if (printer is not { KeyHash: not null, Target: not null, PrintOnPayment: true } || printer.Mode == ReceiptPrinterMode.Browser) return;
         if (await db.ReceiptPrintJobs.AnyAsync(value => value.PaymentEventId == eventId, token)) return;
-        ReceiptPrintJob job = CreateJob(printer, branch.Name, order, printer.Copy, eventId);
+        ReceiptPrintJob job = CreateJob(printer, branch, order, printer.Copy, eventId);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO receipt_print_jobs (id, branch_id, payment_event_id, mode, target, content, created_at)
             VALUES ({job.Id}, {job.BranchId}, {eventId}, {(int)job.Mode}, {job.Target}, {job.Content}, {job.CreatedAt})
@@ -147,7 +147,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
             ? printer : throw new ConflictException("printer", "Cấu hình máy in và tạo mã thiết bị trước.");
     }
 
-    private async Task SaveJobAsync(BranchReceiptPrinter printer, string branch, Order? order, ReceiptCopy copy, CancellationToken token)
+    private async Task SaveJobAsync(BranchReceiptPrinter printer, Branch branch, Order? order, ReceiptCopy copy, CancellationToken token)
     {
         db.ReceiptPrintJobs.Add(CreateJob(printer, branch, order, copy));
         await db.SaveChangesAsync(token);
@@ -156,7 +156,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
     private Uri? LookupUri(string code) => Uri.TryCreate(configuration["Receipts:CustomerOrigin"], UriKind.Absolute, out Uri? origin)
         && origin.Scheme is "https" or "http" ? new(origin, $"/don/{Uri.EscapeDataString(code)}") : null;
 
-    private ReceiptPrintJob CreateJob(BranchReceiptPrinter printer, string branch, Order? order, ReceiptCopy copy, Guid? eventId = null)
+    private ReceiptPrintJob CreateJob(BranchReceiptPrinter printer, Branch branch, Order? order, ReceiptCopy copy, Guid? eventId = null)
     {
         Uri? lookup = order is null ? null : LookupUri(order.Code);
         ReceiptPrinterSettings settings = printer.ToConfiguration().Settings with { Copy = copy };
@@ -167,7 +167,7 @@ internal sealed class ReceiptPrintingStore(AppDbContext db, IConfiguration confi
             PaymentEventId = eventId,
             Mode = printer.Mode,
             Target = printer.Target!,
-            Content = EscPosReceipt.Render(settings, branch, order, lookup, configuration["Receipts:LogoPath"], configuration["Receipts:FontPath"]),
+            Content = EscPosReceipt.Render(settings, branch.Name, order, lookup, configuration["Receipts:LogoPath"], configuration["Receipts:FontPath"], branch.Address, branch.Phone),
             CreatedAt = clock.GetUtcNow(),
         };
     }

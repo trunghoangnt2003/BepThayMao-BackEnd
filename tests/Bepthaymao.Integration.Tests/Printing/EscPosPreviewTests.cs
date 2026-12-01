@@ -34,9 +34,19 @@ public sealed class EscPosPreviewTests
     public void RealReceiptForEightyMillimetrePaperIsFiveHundredSeventySixDotsWide()
     {
         byte[] escpos = EscPosReceipt.Render(new(Application.Orders.ReceiptPrinterMode.Lan, 80, Application.Orders.ReceiptCopy.Both, "192.168.1.2", false),
-            "Cầu Giấy", EscPosReceipt.SampleOrder(DateTimeOffset.UtcNow), null, null, null);
+            "Cầu Giấy", EscPosReceipt.SampleOrder(DateTimeOffset.UtcNow), null, null, null, "1 Phố Mẫu, Cầu Giấy", "0900000000");
         using SKBitmap image = Decode(EscPosPreview.ToPng(escpos, 576));
         Assert.Equal(576, image.Width);
+        Assert.True(image.Height > 300);
+    }
+
+    [Fact]
+    public void RealReceiptForFiftyEightMillimetrePaperIsThreeHundredEightyFourDotsWide()
+    {
+        byte[] escpos = EscPosReceipt.Render(new(Application.Orders.ReceiptPrinterMode.Usb, 58, Application.Orders.ReceiptCopy.Both, "XP-58", false),
+            "Cầu Giấy", EscPosReceipt.SampleOrder(DateTimeOffset.UtcNow), null, null, null, "1 Phố Mẫu, Cầu Giấy", "0900000000");
+        using SKBitmap image = Decode(EscPosPreview.ToPng(escpos, 384));
+        Assert.Equal(384, image.Width);
         Assert.True(image.Height > 300);
     }
 
