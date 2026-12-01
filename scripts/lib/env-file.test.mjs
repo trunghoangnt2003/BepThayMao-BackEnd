@@ -79,3 +79,14 @@ test('Telegram bot token reaches Worker env only, not API env', () => {
   assert.equal(worker.Telegram__Mode, 'Live');
   assert.equal(worker.Telegram__BotToken, '123456:fake-token-for-test');
 });
+
+test('Media S3 settings reach API env', () => {
+  const input = {
+    Media__S3__ServiceUrl: 'http://localhost:9000',
+    Media__S3__PublicBaseUrl: 'http://localhost:9000',
+    Media__S3__AccessKey: 'bepthaymao',
+    Media__S3__SecretKey: 'test-secret-only',
+  };
+  const api = buildApiEnv(input);
+  for (const [key, value] of Object.entries(input)) assert.equal(api[key], value);
+});
