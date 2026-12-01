@@ -19,7 +19,7 @@ using RabbitMQ.Client;
 namespace Bepthaymao.Infrastructure.Telegram;
 
 /// <summary>
-/// Tiêu thụ <c>telegram-in.q</c>: nút Hoàn thành (xác nhận đã nhận tiền)/Hủy, nút Nhận của tin cũ, liên kết tài khoản bằng mã, group chờ liên kết và group nâng cấp.
+/// Tiêu thụ <c>telegram-in.q</c>: nút Đã nhận tiền (xác nhận tiền thủ công)/Hủy đơn, nút Nhận của tin cũ, liên kết tài khoản bằng mã, group chờ liên kết và group nâng cấp.
 /// Mọi quyết định quyền nằm ở backend; <c>callback_data</c> chỉ dùng để tìm đơn.
 /// </summary>
 public sealed class TelegramUpdateConsumer(

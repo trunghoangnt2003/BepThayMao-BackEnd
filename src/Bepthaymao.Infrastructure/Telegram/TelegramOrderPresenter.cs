@@ -9,30 +9,44 @@ public static class TelegramOrderPresenter
     private static readonly TimeSpan _vietnamOffset = TimeSpan.FromHours(7);
 
     /// <summary>
-    /// Chỉ đơn chờ thanh toán có nút: "Hoàn thành" (xác nhận đã nhận tiền) và "Hủy". Khi đơn đã thanh toán hoặc kết thúc, tin
-    /// không còn nút; nhận, chuẩn bị, giao làm trên Web Admin (ADR-0020).
+    /// Chỉ đơn chờ thanh toán có nút: "Đã nhận tiền" (xanh, xác nhận tiền thủ công) và "Hủy đơn" (đỏ). Khi đơn đã thanh toán
+    /// hoặc kết thúc, tin không còn nút; nhận, chuẩn bị, giao làm trên Web Admin (ADR-0020).
     /// </summary>
     public static TelegramKeyboard? KeyboardFor(OrderStatus status, Guid orderId) => status switch
     {
         OrderStatus.PendingPayment => TelegramKeyboard.Row(
-            new TelegramButton("Hoàn thành", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId)),
-            new TelegramButton("Hủy", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId))),
+            new TelegramButton("✅ Đã nhận tiền", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId), Style: TelegramButtonStyle.Success),
+            new TelegramButton("❌ Hủy đơn", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId), Style: TelegramButtonStyle.Danger)),
         _ => null
+    };
+
+    /// <summary>Nhãn ngắn trên nút (vừa nửa hàng trên điện thoại); lý do lưu vào đơn vẫn là nhãn đầy đủ của <see cref="CancelReasonCodes"/>.</summary>
+    private static string ReasonButtonText(CancelReasonCode code) => code switch
+    {
+        CancelReasonCode.OutOfStock => "🍚 Hết món",
+        CancelReasonCode.CustomerRequested => "🙅 Khách hủy",
+        CancelReasonCode.CustomerUnreachable => "📵 Không gọi được",
+        CancelReasonCode.OutOfDeliveryArea => "📍 Ngoài vùng",
+        _ => CancelReasonCodes.Label(code)
     };
 
     /// <param name="orderId">Đơn đang hủy.</param>
     /// <param name="orderUrl">Liên kết mở đơn trên Web Admin cho lý do "Khác"; null thì bỏ nút này.</param>
     public static TelegramKeyboard CancelReasonsKeyboard(Guid orderId, string? orderUrl)
     {
+        // Lưới 2×2 lý do (đỏ: bấm là hủy ngay), hàng cuối "Khác" + "Quay lại".
         List<IReadOnlyList<TelegramButton>> rows = [];
-        for (int code = 0; code <= TelegramCallbackData.MaxReasonCode; code++)
+        for (int code = 0; code <= TelegramCallbackData.MaxReasonCode; code += 2)
         {
-            rows.Add([new(CancelReasonCodes.Label((CancelReasonCode)code), TelegramCallbackData.Encode(TelegramOrderAction.Cancel, orderId, code))]);
+            rows.Add([ReasonButton(orderId, code), ReasonButton(orderId, code + 1)]);
         }
-        if (orderUrl is not null) rows.Add([new("Khác (mở Web Admin)", Url: orderUrl)]);
-        rows.Add([new("Quay lại", TelegramCallbackData.Encode(TelegramOrderAction.Back, orderId))]);
+        TelegramButton back = new("← Quay lại", TelegramCallbackData.Encode(TelegramOrderAction.Back, orderId));
+        rows.Add(orderUrl is null ? [back] : [new("✏️ Khác…", Url: orderUrl), back]);
         return new(rows);
     }
+
+    private static TelegramButton ReasonButton(Guid orderId, int code) =>
+        new(ReasonButtonText((CancelReasonCode)code), TelegramCallbackData.Encode(TelegramOrderAction.Cancel, orderId, code), Style: TelegramButtonStyle.Danger);
 
     /// <summary>Chỉ thoát <c>&amp; &lt; &gt;</c> như Telegram HTML yêu cầu, giữ nguyên chữ có dấu.</summary>
     public static string Escape(string text) => text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
