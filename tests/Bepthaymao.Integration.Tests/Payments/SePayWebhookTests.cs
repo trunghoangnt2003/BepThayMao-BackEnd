@@ -95,7 +95,7 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
         using IServiceScope scope = _factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Order paid = await db.Orders.SingleAsync(value => value.Id == order.Id, Token);
-        Assert.Equal(OrderStatus.Paid, paid.Status); Assert.True(paid.Overpaid); Assert.Equal(5000, paid.OverpaidAmount);
+        Assert.Equal(OrderStatus.Accepted, paid.Status); Assert.True(paid.Overpaid); Assert.Equal(5000, paid.OverpaidAmount);
         Assert.Equal(1, await db.Payments.CountAsync(Token));
         Assert.Equal(1, await db.OutboxMessages.CountAsync(value => value.Type == "order.paid", Token));
         Assert.Equal(1, (await db.DishStats.SingleAsync(Token)).OrderCount);
@@ -104,6 +104,25 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
         await db.Database.ExecuteSqlAsync($"UPDATE orders SET status = 'Cancelled' WHERE id = {order.Id}", Token);
         Assert.Equal(0, await db.DishStats.Select(value => value.OrderCount).SingleAsync(Token));
 
+    }
+
+    [Fact]
+    public async Task PaymentOutsideOpeningHoursStaysPaidForManualAccept()
+    {
+        Order order = await PlaceAsync();
+        TimeOnly local = TimeOnly.FromDateTime(OpeningHours.ToLocal(_clock.GetUtcNow()).DateTime);
+        TimeOnly open = local.AddHours(2), close = local.AddHours(3);
+        using (IServiceScope setup = _factory.Services.CreateSystemScope())
+            await setup.ServiceProvider.GetRequiredService<AppDbContext>().Database
+                .ExecuteSqlAsync($"UPDATE branches SET open_time = {open}, close_time = {close} WHERE id = {_branch}", Token);
+
+        using HttpResponseMessage response = await SendAsync(Transfer(order));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateSystemScope();
+        Order paid = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Orders.SingleAsync(Token);
+        Assert.Equal(OrderStatus.Paid, paid.Status);
+        Assert.Null(paid.AcceptedAt);
     }
 
     [Fact]
@@ -117,7 +136,7 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using IServiceScope scope = _factory.Services.CreateSystemScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(OrderStatus.Paid, (await db.Orders.SingleAsync(Token)).Status);
+        Assert.Equal(OrderStatus.Accepted, (await db.Orders.SingleAsync(Token)).Status);
         Assert.Equal("matched", (await db.Payments.SingleAsync(Token)).Reason);
     }
 
@@ -331,7 +350,7 @@ public sealed partial class SePayWebhookTests(InfrastructureFixture infrastructu
         using HttpResponseMessage toSnapshot = await SendAsync(Transfer(order, 2));
         Assert.Equal(HttpStatusCode.OK, toSnapshot.StatusCode);
         using IServiceScope check = _factory.Services.CreateSystemScope();
-        Assert.Equal(OrderStatus.Paid, (await check.ServiceProvider.GetRequiredService<AppDbContext>().Orders.SingleAsync(Token)).Status);
+        Assert.Equal(OrderStatus.Accepted, (await check.ServiceProvider.GetRequiredService<AppDbContext>().Orders.SingleAsync(Token)).Status);
     }
 
     [Fact]

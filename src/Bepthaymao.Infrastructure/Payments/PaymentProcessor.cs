@@ -85,7 +85,8 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
             {
                 payment.Status = "Matched";
                 payment.OverpaidAmount = payment.Amount - order.ItemsTotal;
-                bool changed = order.ReceivePayment(payment.Amount, occurredAt, receivedAt);
+                bool changed = order.ReceivePayment(payment.Amount, occurredAt, receivedAt,
+                    OpeningHours.IsOpen(branch.OpenTime, branch.CloseTime, receivedAt));
                 payment.ActionRequired = !changed || payment.OverpaidAmount > 0;
                 payment.Reason = changed ? (order.LatePayment ? "late_restored" : "matched")
                     : order.Status == OrderStatus.Cancelled ? "cancelled_by_user" : "already_paid";
@@ -131,7 +132,7 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
         if (order.Status == OrderStatus.Cancelled && !order.CanRestoreFromExpiry)
             throw new ConflictException("status", "Đơn chủ động hủy không được khôi phục bằng xác nhận thanh toán.");
         DateTimeOffset now = clock.GetUtcNow();
-        if (order.ReceivePayment(order.ItemsTotal, now, now))
+        if (order.ReceivePayment(order.ItemsTotal, now, now, OpeningHours.IsOpen(branch.OpenTime, branch.CloseTime, now)))
         {
             db.Payments.Add(new()
             {
