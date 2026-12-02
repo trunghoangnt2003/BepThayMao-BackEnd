@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Bepthaymao.Api.Security;
 using Bepthaymao.Application.Payments;
+using Bepthaymao.Domain.Orders;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bepthaymao.Api.Endpoints.Payments;
@@ -59,7 +60,7 @@ public static class PaymentEndpoints
             .Accepts<SePayTransfer>("application/json").Produces(200).Produces(401).Produces(400).Produces(413);
         v1.MapPost("/owner/orders/{orderId:guid}/confirm-payment", async (Guid orderId, ConfirmPaymentRequest request,
             [FromServices] IPaymentOperations payments, CancellationToken token) =>
-            Results.Ok(await payments.ConfirmAsync(orderId, request.Note, token)))
+            Results.Ok(await payments.ConfirmAsync(orderId, request.Note, StatusChangeSource.Web, null, token)))
             .RequireAuthorization(PolicyNames.OwnerOnly).WithName("confirmOrderPayment").WithTags("Owner")
             .Produces<Bepthaymao.Application.Orders.OrderDto>().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409)
             .WithSummary("Owner xác nhận thanh toán").WithDescription("Ghi chú tùy chọn; chỉ Owner được xác nhận, có audit.");

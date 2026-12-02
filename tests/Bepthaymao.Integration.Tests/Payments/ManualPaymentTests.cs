@@ -47,7 +47,14 @@ public sealed class ManualPaymentTests(InfrastructureFixture infrastructure) : I
         Assert.Equal(40000, payment.Amount);
         Assert.Equal("Khách đưa tiền mặt", payment.Note);
         Assert.NotNull(payment.ConfirmedByUserId);
+        Assert.Equal((StatusChangeSource.Web, "Owner", (string?)null),
+            (payment.ConfirmedVia, payment.ConfirmedByRole, payment.ConfirmedTelegramUsername));
         Assert.Equal(_world.OwnerA, payment.OwnerId);
+        JsonElement row = Assert.Single(await ListLedgerAsync(owner, "/api/v1/owner/payments"));
+        Assert.Equal("owner-a", row.GetProperty("confirmedByName").GetString());
+        Assert.Equal("Owner", row.GetProperty("confirmedByRole").GetString());
+        Assert.Equal("Web", row.GetProperty("confirmedVia").GetString());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("confirmedTelegramUsername").ValueKind);
         PaymentAudit audit = await db.PaymentAudits.SingleAsync(Token);
         Assert.Equal("manual_confirmed", audit.Action);
         Assert.Equal(payment.ConfirmedByUserId, audit.ActorId);

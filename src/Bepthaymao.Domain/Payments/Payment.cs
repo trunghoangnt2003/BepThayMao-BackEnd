@@ -1,3 +1,5 @@
+using Bepthaymao.Domain.Orders;
+
 namespace Bepthaymao.Domain.Payments;
 
 /// <summary>Sổ nhận tiền bền vững; giao dịch không xác định đơn vẫn được giữ để Owner đối chiếu.</summary>
@@ -19,6 +21,12 @@ public sealed class Payment
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
     public Guid? ConfirmedByUserId { get; set; }
+    /// <summary>Kênh xác nhận thủ công; null với giao dịch SePay và bản ghi trước khi có cột này.</summary>
+    public StatusChangeSource? ConfirmedVia { get; set; }
+    /// <summary>Vai trò người xác nhận tại thời điểm bấm (Owner, BranchManager); giữ đúng dù vai trò đổi về sau.</summary>
+    public string? ConfirmedByRole { get; set; }
+    /// <summary>Username Telegram tại lúc bấm (không bắt buộc, có thể đổi); chỉ để hiển thị, danh tính là ConfirmedByUserId.</summary>
+    public string? ConfirmedTelegramUsername { get; set; }
     public string? Note { get; set; }
 }
 

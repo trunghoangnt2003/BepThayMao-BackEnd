@@ -170,7 +170,7 @@ public sealed class TelegramUpdateConsumer(
             case TelegramOrderAction.ConfirmPayment:
                 // Chỉ đơn còn chờ thanh toán; đơn đã trả, đã hủy hay hết hạn thì báo đã xử lý và sửa lại tin.
                 if (order.Status != OrderStatus.PendingPayment) throw new ConflictException("status", "Đơn không còn chờ thanh toán.");
-                await payments.ConfirmAsync(order.Id, "Xác nhận qua Telegram", token);
+                await payments.ConfirmAsync(order.Id, null, StatusChangeSource.Telegram, SafeUsername(update.FromUsername), token);
                 await RefreshSafelyAsync(order.Id, token);
                 return "Đã xác nhận khách đã thanh toán.";
             case TelegramOrderAction.Cancel:
@@ -324,4 +324,8 @@ public sealed class TelegramUpdateConsumer(
         await db.Database.ExecuteSqlAsync(
             $"INSERT INTO inbox_messages (consumer, event_id, processed_at) VALUES ({MessagingTopology.TelegramInQueue}, {eventId}, {now}) ON CONFLICT DO NOTHING", token);
     }
+
+    /// <summary>Username Telegram chỉ gồm chữ Latin, số và gạch dưới (5–32 ký tự); giá trị khác bị bỏ thay vì lưu nguyên văn.</summary>
+    private static string? SafeUsername(string? username) =>
+        username is { Length: >= 5 and <= 32 } && username.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? username : null;
 }

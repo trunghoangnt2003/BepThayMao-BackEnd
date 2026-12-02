@@ -301,6 +301,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             payment.HasIndex(value => value.SePayTransactionId).IsUnique();
             payment.HasIndex(value => new { value.BranchId, value.ReceivedAt });
             payment.Property(value => value.RawPayload).HasColumnType("jsonb");
+            payment.Property(value => value.ConfirmedVia).HasConversion<string>().HasMaxLength(16);
+            payment.Property(value => value.ConfirmedByRole).HasMaxLength(32);
+            payment.Property(value => value.ConfirmedTelegramUsername).HasMaxLength(64);
             payment.HasOne<Order>().WithMany().HasForeignKey(value => value.OrderId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<PaymentAudit>().ToTable("payment_audits");
