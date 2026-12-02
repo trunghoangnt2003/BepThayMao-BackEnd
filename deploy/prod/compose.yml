@@ -177,6 +177,9 @@ services:
       - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
       - --api.dashboard=false
       - --ping=true
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?}
+      LEGACY_HOSTS: ${LEGACY_HOSTS:-}
     ports: ["80:80", "443:443"]
     volumes:
       - ./traefik:/etc/traefik/dynamic:ro

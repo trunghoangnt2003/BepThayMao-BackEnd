@@ -10,7 +10,9 @@ data:
   Orders__AccessCookie__Secure: "false"
   Auth__AllowedOrigins__0: https://27-0-15-97.sslip.io
   Auth__AllowedOrigins__1: http://27-0-15-97.sslip.io
+  Auth__AllowedOrigins__2: https://bepthaymao.com.vn
+  Auth__AllowedOrigins__3: https://www.bepthaymao.com.vn
   ReverseProxy__KnownNetworks__0: 10.42.0.0/16
-  AllowedHosts: localhost;127.0.0.1;api;27-0-15-97.sslip.io
+  AllowedHosts: localhost;127.0.0.1;api;27-0-15-97.sslip.io;bepthaymao.com.vn;www.bepthaymao.com.vn
   DishImages__StoragePath: /var/lib/bepthaymao/media/mon
   Maps__RootPath: /var/lib/bepthaymao/maps

@@ -1,6 +1,20 @@
 # Routing production: cùng route và middleware với deploy/traefik/dynamic.yml (dev), khác entrypoint và địa chỉ service.
 http:
   routers:
+    # www và tên cũ (LEGACY_HOSTS, phân tách bằng dấu phẩy) chuyển 301 về PUBLIC_HOST; Traefik render template từ env.
+    canonical-host:
+      entryPoints: [websecure]
+      rule: Host(`www.{{ env "PUBLIC_HOST" }}`){{ range splitList "," (env "LEGACY_HOSTS") }}{{ if . }} || Host(`{{ . }}`){{ end }}{{ end }}
+      priority: 1000
+      middlewares: [secure-headers, to-canonical-host]
+      service: noop@internal
+      tls:
+        certResolver: le
+        domains:
+          - main: www.{{ env "PUBLIC_HOST" }}
+{{- range splitList "," (env "LEGACY_HOSTS") }}{{ if . }}
+          - main: {{ . }}
+{{- end }}{{ end }}
     maps:
       entryPoints: [websecure]
       rule: PathPrefix(`/maps/`)
@@ -39,6 +53,11 @@ http:
       middlewares: [secure-headers, rate-global, compress-assets]
       service: customer
   middlewares:
+    to-canonical-host:
+      redirectRegex:
+        regex: ^https?://[^/]+(.*)
+        replacement: https://{{ env "PUBLIC_HOST" }}${1}
+        permanent: true
     compress-assets:
       compress:
         includedContentTypes: [text/javascript, application/javascript, text/css, image/svg+xml]
