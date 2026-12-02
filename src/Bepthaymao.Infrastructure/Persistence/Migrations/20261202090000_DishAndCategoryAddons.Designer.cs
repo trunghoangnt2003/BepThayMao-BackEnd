@@ -12,7 +12,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Bepthaymao.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [DbContext(typeof(AppDbContext))]
     [Migration("20261202090000_DishAndCategoryAddons")]
     partial class DishAndCategoryAddons
     {
