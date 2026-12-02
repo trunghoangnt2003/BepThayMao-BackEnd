@@ -8,7 +8,9 @@ data:
   Telegram__Mode: Fake
   Auth__RefreshCookie__Secure: "false"
   Orders__AccessCookie__Secure: "false"
+  Auth__AllowedOrigins__0: https://27-0-15-97.sslip.io
+  Auth__AllowedOrigins__1: http://27-0-15-97.sslip.io
   ReverseProxy__KnownNetworks__0: 10.42.0.0/16
-  AllowedHosts: localhost;127.0.0.1;api
+  AllowedHosts: localhost;127.0.0.1;api;27-0-15-97.sslip.io
   DishImages__StoragePath: /var/lib/bepthaymao/media/mon
   Maps__RootPath: /var/lib/bepthaymao/maps
