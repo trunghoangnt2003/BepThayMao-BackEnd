@@ -149,7 +149,7 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.created", new { orderId = order.Id }));
 
         TelegramKeyboard keyboard = Assert.Single(sender.Keyboards)!;
-        Assert.Equal(["Đã nhận tiền", "Hủy đơn"], keyboard.Rows[0].Select(b => b.Text));
+        Assert.Equal(["✅ Đã nhận tiền", "❌ Hủy"], keyboard.Rows[0].Select(b => b.Text));
         string html = Assert.Single(sender.Sent).Html;
         Assert.Contains("Chờ thanh toán", html, StringComparison.Ordinal);
         Assert.Contains(order.ItemsTotal.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.') + " đ", html, StringComparison.Ordinal);

@@ -50,8 +50,8 @@ public sealed class TelegramUnitTests
     {
         TelegramKeyboard pending = TelegramOrderPresenter.KeyboardFor(OrderStatus.PendingPayment, _orderId)!;
 
-        Assert.Equal(["Đã nhận tiền", "Hủy đơn"], pending.Rows[0].Select(button => button.Text));
-        Assert.Equal([TelegramButtonStyle.Success, TelegramButtonStyle.Danger], pending.Rows[0].Select(button => button.Style));
+        Assert.Equal(["✅ Đã nhận tiền", "❌ Hủy"], pending.Rows[0].Select(button => button.Text));
+        Assert.All(pending.Rows[0], button => Assert.Null(button.Style));
         Assert.Equal(TelegramOrderAction.ConfirmPayment, TelegramCallbackData.Decode(pending.Rows[0][0].CallbackData)!.Action);
         Assert.Equal(TelegramOrderAction.CancelMenu, TelegramCallbackData.Decode(pending.Rows[0][1].CallbackData)!.Action);
         // Đã thanh toán hoặc kết thúc thì tin không còn nút (ADR-0020).

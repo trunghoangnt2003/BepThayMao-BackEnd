@@ -9,14 +9,15 @@ public static class TelegramOrderPresenter
     private static readonly TimeSpan _vietnamOffset = TimeSpan.FromHours(7);
 
     /// <summary>
-    /// Chỉ đơn chờ thanh toán có nút: "Đã nhận tiền" (xanh, xác nhận tiền thủ công) và "Hủy đơn" (đỏ). Khi đơn đã thanh toán
+    /// Chỉ đơn chờ thanh toán có nút: "✅ Đã nhận tiền" (xác nhận tiền thủ công) và "❌ Hủy" (mở danh sách lý do), cùng một
+    /// hàng, màu mặc định; biểu tượng phân biệt hai nút nên không phụ thuộc app có hỗ trợ màu nút hay không. Khi đơn đã thanh toán
     /// hoặc kết thúc, tin không còn nút; nhận, chuẩn bị, giao làm trên Web Admin (ADR-0020).
     /// </summary>
     public static TelegramKeyboard? KeyboardFor(OrderStatus status, Guid orderId) => status switch
     {
         OrderStatus.PendingPayment => TelegramKeyboard.Row(
-            new TelegramButton("Đã nhận tiền", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId), Style: TelegramButtonStyle.Success),
-            new TelegramButton("Hủy đơn", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId), Style: TelegramButtonStyle.Danger)),
+            new TelegramButton("✅ Đã nhận tiền", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId)),
+            new TelegramButton("❌ Hủy", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId))),
         _ => null
     };
 

@@ -90,8 +90,9 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         await scope.ServiceProvider.GetRequiredService<TelegramUpdateConsumer>().ProcessAsync(body, 0, Token);
     }
 
-    private TelegramInbound Click(Order order, TelegramOrderAction action, long fromId = _managerTelegramId, long chatId = _groupA, int? reason = null) =>
-        new(++_updateId, TelegramInboundKind.CallbackQuery, chatId, FromId: fromId, MessageId: 77, CallbackQueryId: "cb" + _updateId,
+    private TelegramInbound Click(Order order, TelegramOrderAction action, long fromId = _managerTelegramId, long chatId = _groupA, int? reason = null,
+        string? username = null) =>
+        new(++_updateId, TelegramInboundKind.CallbackQuery, chatId, FromId: fromId, FromUsername: username, MessageId: 77, CallbackQueryId: "cb" + _updateId,
             CallbackData: TelegramCallbackData.Encode(action, order.Id, reason));
 
     private FakeTelegramRecorder Recorder()
@@ -154,13 +155,32 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
         await LinkAsync("manager-a", _managerTelegramId);
         Order order = await PendingOrderAsync();
 
-        await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment));
+        await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment, username: "bep_quanly"));
 
         Assert.Equal(OrderStatus.Paid, (await ReloadAsync(order)).Status);
         Bepthaymao.Domain.Payments.Payment payment = Assert.Single(await PaymentsAsync(order));
         Assert.Equal(("MANUAL", (Guid?)await UserIdAsync("manager-a")), (payment.Method, payment.ConfirmedByUserId));
+        Assert.Equal((StatusChangeSource.Telegram, "BranchManager", "bep_quanly"),
+            (payment.ConfirmedVia, payment.ConfirmedByRole, payment.ConfirmedTelegramUsername));
+        Assert.Null(payment.Note);
         Assert.Equal("Đã xác nhận khách đã thanh toán.", LastAnswer());
         Assert.Null(Assert.Single(Recorder().Edits, e => e.ChatId == _groupA).Keyboard);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("abc")]
+    [InlineData("bad<script>name")]
+    public async Task TelegramUsernameIsStoredOnlyWhenItHasTelegramShape(string? username)
+    {
+        await LinkAsync("owner-a", _ownerTelegramId);
+        Order order = await PendingOrderAsync();
+
+        await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment, _ownerTelegramId, username: username));
+
+        Bepthaymao.Domain.Payments.Payment payment = Assert.Single(await PaymentsAsync(order));
+        Assert.Equal((StatusChangeSource.Telegram, "Owner"), (payment.ConfirmedVia, payment.ConfirmedByRole));
+        Assert.Null(payment.ConfirmedTelegramUsername);
     }
 
     [Fact]

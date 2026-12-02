@@ -10359,6 +10359,34 @@
               "null",
               "string"
             ]
+          },
+          "confirmedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedByRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedVia": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatusChangeSource"
+              }
+            ]
+          },
+          "confirmedTelegramUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11036,6 +11064,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "StatusChangeSource": {
+        "enum": [
+          "Web",
+          "Telegram",
+          null
+        ]
       },
       "Stream": {
         "type": "string",

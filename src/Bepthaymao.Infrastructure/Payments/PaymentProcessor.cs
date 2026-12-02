@@ -11,6 +11,7 @@ using Bepthaymao.Application.Payments;
 using Bepthaymao.Domain.Branches;
 using Bepthaymao.Domain.Orders;
 using Bepthaymao.Domain.Payments;
+using Bepthaymao.Infrastructure.Identity;
 using Bepthaymao.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -112,7 +113,8 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
         await tx.CommitAsync(cancellationToken);
     }
 
-    public async Task<OrderDto> ConfirmAsync(Guid orderId, string? note, CancellationToken cancellationToken)
+    public async Task<OrderDto> ConfirmAsync(Guid orderId, string? note, StatusChangeSource via, string? telegramUsername,
+        CancellationToken cancellationToken)
     {
         // Owner xác nhận cho cơ sở của mình; BranchManager chỉ cho cơ sở được giao (qua nút Telegram, ADR-0020).
         // Route Web vẫn giới hạn OwnerOnly bằng policy.
@@ -143,6 +145,9 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
                 OccurredAt = now,
                 ReceivedAt = now,
                 ConfirmedByUserId = user.UserId,
+                ConfirmedVia = via,
+                ConfirmedByRole = user.Role.ToString(),
+                ConfirmedTelegramUsername = via == StatusChangeSource.Telegram ? telegramUsername : null,
                 Note = note?.Trim(),
                 Reason = "owner_confirmed"
             });
@@ -160,6 +165,7 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
     {
         if (user.OwnerId is null && user.BranchId is null) throw new ForbiddenException();
         IQueryable<Order> orderCodes = db.Orders.IgnoreQueryFilters([AppDbContext.BranchScope]);
+        IQueryable<AppUser> confirmers = db.Users.AsNoTracking();
         IQueryable<Payment> query = db.Payments.AsNoTracking();
         query = user.Role == UserRole.Owner ? query.Where(payment => payment.OwnerId == user.OwnerId)
             : query.Where(payment => payment.BranchId == user.BranchId);
@@ -168,7 +174,9 @@ internal sealed partial class PaymentProcessor(AppDbContext db, ICurrentUser use
             .Select(payment => new PaymentView(payment.Id, payment.OrderId, payment.BranchId, payment.Method, payment.Status,
                 payment.Amount, payment.OverpaidAmount, payment.Reason, payment.ActionRequired, payment.OccurredAt, payment.ReceivedAt,
                 payment.ConfirmedByUserId, payment.Note, payment.SePayTransactionId,
-                orderCodes.Where(order => order.Id == payment.OrderId).Select(order => order.Code).FirstOrDefault())).ToListAsync(cancellationToken);
+                orderCodes.Where(order => order.Id == payment.OrderId).Select(order => order.Code).FirstOrDefault(),
+                confirmers.Where(account => account.Id == payment.ConfirmedByUserId).Select(account => account.DisplayName != "" ? account.DisplayName : account.UserName).FirstOrDefault(),
+                payment.ConfirmedByRole, payment.ConfirmedVia, payment.ConfirmedTelegramUsername)).ToListAsync(cancellationToken);
     }
 
     private async Task<Order?> LockOrderAsync(string code, CancellationToken cancellationToken)
