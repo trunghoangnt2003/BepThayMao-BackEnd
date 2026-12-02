@@ -131,10 +131,12 @@ public sealed class Order : IBranchScoped
     public bool CanRestoreFromExpiry => Status == OrderStatus.Cancelled && CancellationKind == Orders.CancellationKind.Expired;
 
     /// <summary>
-    /// Nhận đủ tiền đúng một lần. Trả true khi đơn chuyển sang Paid (kể cả khôi phục từ hết hạn).
+    /// Nhận đủ tiền đúng một lần. Trả true khi đơn được thanh toán (kể cả khôi phục từ hết hạn).
+    /// <paramref name="autoAccept"/> = cơ sở đang trong giờ mở cửa lúc nhận tiền: đơn đi thẳng sang Accepted;
+    /// ngoài giờ đơn dừng ở Paid chờ cơ sở nhận bằng tay như trước (ADR-0026).
     /// Đơn chủ động hủy chỉ ghi nhận khoản tiền (LatePaid) và trả false; không bao giờ hồi sinh hay lùi trạng thái đã đi tiếp.
     /// </summary>
-    public bool ReceivePayment(long amount, DateTimeOffset occurredAt, DateTimeOffset receivedAt)
+    public bool ReceivePayment(long amount, DateTimeOffset occurredAt, DateTimeOffset receivedAt, bool autoAccept = false)
     {
         if (amount <= 0 || amount < ItemsTotal || PaymentStatus != PaymentStatus.Unpaid) return false;
         LatePayment = occurredAt >= ExpiresAt;
@@ -150,17 +152,19 @@ public sealed class Order : IBranchScoped
         }
         if (Status != OrderStatus.PendingPayment && Status != OrderStatus.Cancelled) return false;
         RestoredFromExpiry = Status == OrderStatus.Cancelled;
-        Status = OrderStatus.Paid;
+        DateTimeOffset utc = receivedAt.ToUniversalTime();
+        Status = autoAccept ? OrderStatus.Accepted : OrderStatus.Paid;
+        AcceptedAt = autoAccept ? utc : null;
         PaymentStatus = LatePayment ? PaymentStatus.LatePaid : PaymentStatus.Paid;
         CancelledAt = null;
         CancelReason = null;
         CancellationKind = null;
         CancelReasonCode = null;
-        LastTransitionAt = receivedAt.ToUniversalTime();
+        LastTransitionAt = utc;
         return true;
     }
 
-    /// <summary>Nhận đơn đã thanh toán để chuẩn bị món.</summary>
+    /// <summary>Nhận đơn Paid (thanh toán ngoài giờ mở cửa, ADR-0026).</summary>
     public void Accept(DateTimeOffset now)
     {
         if (Status != OrderStatus.Paid)

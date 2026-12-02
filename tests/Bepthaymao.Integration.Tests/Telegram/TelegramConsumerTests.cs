@@ -157,7 +157,7 @@ public sealed class TelegramConsumerTests(InfrastructureFixture infrastructure) 
 
         await SendAsync(Click(order, TelegramOrderAction.ConfirmPayment, username: "bep_quanly"));
 
-        Assert.Equal(OrderStatus.Paid, (await ReloadAsync(order)).Status);
+        Assert.Equal(OrderStatus.Accepted, (await ReloadAsync(order)).Status);
         Bepthaymao.Domain.Payments.Payment payment = Assert.Single(await PaymentsAsync(order));
         Assert.Equal(("MANUAL", (Guid?)await UserIdAsync("manager-a")), (payment.Method, payment.ConfirmedByUserId));
         Assert.Equal((StatusChangeSource.Telegram, "BranchManager", "bep_quanly"),

@@ -39,7 +39,7 @@ public sealed class ManualPaymentTests(InfrastructureFixture infrastructure) : I
         using HttpResponseMessage response = await owner.PostAsJsonAsync(ConfirmPath(order), new { note = "  Khách đưa tiền mặt  " }, Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         JsonElement dto = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
-        Assert.Equal("Paid", dto.GetProperty("status").GetString());
+        Assert.Equal("Accepted", dto.GetProperty("status").GetString());
         using IServiceScope scope = _world.OpenScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Payment payment = await db.Payments.SingleAsync(Token);
@@ -136,7 +136,7 @@ public sealed class ManualPaymentTests(InfrastructureFixture infrastructure) : I
         using IServiceScope scope = _world.OpenScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Order paid = await db.Orders.SingleAsync(Token);
-        Assert.Equal(OrderStatus.Paid, paid.Status);
+        Assert.Equal(OrderStatus.Accepted, paid.Status);
         Assert.True(paid.RestoredFromExpiry);
         Assert.Null(paid.CancellationKind);
         Assert.Equal(1, (await db.DishStats.SingleAsync(Token)).OrderCount);
@@ -227,7 +227,7 @@ public sealed class ManualPaymentTests(InfrastructureFixture infrastructure) : I
         Order final = await db.Orders.SingleAsync(Token);
         long stat = await db.DishStats.Select(value => value.OrderCount).SingleOrDefaultAsync(Token);
         Assert.Equal(1, await db.Payments.CountAsync(Token));
-        if (final.Status == OrderStatus.Paid)
+        if (final.Status == OrderStatus.Accepted)
         {
             Assert.Equal(HttpStatusCode.Conflict, cancelled.StatusCode);
             Assert.Equal(1, stat);
