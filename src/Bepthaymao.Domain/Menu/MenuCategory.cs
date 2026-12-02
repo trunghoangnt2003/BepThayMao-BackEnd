@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Bepthaymao.Domain.Common;
 
 namespace Bepthaymao.Domain.Menu;
@@ -14,6 +15,8 @@ public sealed class MenuCategory
     public bool IsAddon { get; private set; }
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; }
+    public string? AddonIdsJson { get; private set; }
+    public IReadOnlyList<Guid>? AddonIds => AddonIdsJson is null ? null : JsonSerializer.Deserialize<Guid[]>(AddonIdsJson);
     public DishCategory? LegacyCategory { get; private set; }
     /// <summary>Xóa mềm: giữ dòng để danh mục mặc định không bị tạo lại và lịch sử còn tham chiếu.</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
@@ -33,7 +36,7 @@ public sealed class MenuCategory
         IsActive = false;
     }
 
-    public void Update(string name, int sortOrder, bool isActive)
+    public void Update(string name, int sortOrder, bool isActive, IReadOnlyList<Guid>? addonIds = null)
     {
         string normalized = (name?.Trim() ?? "").Normalize(NormalizationForm.FormKC);
         if (normalized.Length is 0 or > 60 || normalized.Any(char.IsControl))
@@ -44,5 +47,12 @@ public sealed class MenuCategory
         NormalizedName = normalized.ToUpperInvariant();
         SortOrder = sortOrder;
         IsActive = isActive;
+        AddonIdsJson = IsAddon || addonIds is null ? null : JsonSerializer.Serialize(addonIds.Distinct().ToArray());
+    }
+
+    public void SetSortOrder(int sortOrder)
+    {
+        if (sortOrder < 0) throw new DomainRuleException("sortOrder", "Thứ tự phải từ 0 trở lên.");
+        SortOrder = sortOrder;
     }
 }

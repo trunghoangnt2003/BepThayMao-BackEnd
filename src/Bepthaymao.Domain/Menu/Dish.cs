@@ -29,6 +29,8 @@ public sealed class Dish
     public MenuCategory? CategoryDefinition { get; private set; }
     public bool IsFeatured { get; private set; }
     public int SortOrder { get; private set; }
+    public string? AddonIdsJson { get; private set; }
+    public IReadOnlyList<Guid>? AddonIds => AddonIdsJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<Guid[]>(AddonIdsJson);
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
 
@@ -58,13 +60,20 @@ public sealed class Dish
         CategoryId = details.CategoryId ?? CategoryId;
         IsFeatured = details.IsFeatured;
         SortOrder = details.SortOrder;
+        AddonIdsJson = details.AddonIds is null ? null : System.Text.Json.JsonSerializer.Serialize(details.AddonIds.Distinct().ToArray());
+    }
+
+    public void SetSortOrder(int sortOrder)
+    {
+        if (sortOrder < 0) throw new DomainRuleException("sortOrder", "Thứ tự là số nguyên từ 0 trở lên.");
+        SortOrder = sortOrder;
     }
 
     public void SoftDelete(DateTimeOffset at) => DeletedAt ??= at.ToUniversalTime();
 }
 
 public sealed record DishDetails(string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder, Guid? CategoryId = null);
+    bool IsFeatured, int SortOrder, Guid? CategoryId = null, IReadOnlyList<Guid>? AddonIds = null);
 
 /// <summary>Tình trạng còn món của một món chung tại một cơ sở; thiếu dòng nghĩa là còn món.</summary>
 public sealed class BranchDish : IBranchScoped

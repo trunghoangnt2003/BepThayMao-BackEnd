@@ -16,6 +16,8 @@ public sealed record UpdateOwnerDishCommand(Guid DishId, DishInputData Dish) : I
 
 public sealed record DeleteOwnerDishCommand(Guid DishId) : ICommand<bool>;
 
+public sealed record ReorderOwnerDishesCommand(IReadOnlyList<Guid> OrderedIds) : ICommand<bool>;
+
 internal sealed class DishInputValidator : AbstractValidator<DishInputData>
 {
     public DishInputValidator()
@@ -104,6 +106,23 @@ internal sealed class DeleteOwnerDishCommandHandler(ICurrentUser currentUser, IM
     }
 }
 
+internal sealed class ReorderOwnerDishesCommandHandler(ICurrentUser currentUser, IMenuStore store, IUnitOfWork unitOfWork)
+    : ICommandHandler<ReorderOwnerDishesCommand, bool>
+{
+    public async Task<bool> Handle(ReorderOwnerDishesCommand command, CancellationToken cancellationToken)
+    {
+        Guid ownerId = currentUser.OwnerId ?? throw new ForbiddenException();
+        Dictionary<Guid, Dish> owned = (await store.ListDishesAsync(ownerId, cancellationToken)).ToDictionary(d => d.Id);
+        int order = 0;
+        foreach (Guid id in command.OrderedIds.Distinct())
+        {
+            if (owned.TryGetValue(id, out Dish? dish)) dish.SetSortOrder(order++);
+        }
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
 internal sealed record OwnerDishMapper(IReadOnlyList<ActiveBranchInfo> Branches, ISet<(Guid Branch, Guid Dish)> Unavailable,
     IReadOnlyDictionary<Guid, long> PaidQuantities)
 {
@@ -122,8 +141,8 @@ internal sealed record OwnerDishMapper(IReadOnlyList<ActiveBranchInfo> Branches,
     }
 
     public DishDto ToDto(Dish dish) => new(dish.Id, dish.Name, dish.Description, dish.Price, dish.ImageUrl, dish.Category, dish.IsFeatured,
-        dish.SortOrder, PaidQuantities.GetValueOrDefault(dish.Id), Branches.Count(branch => Unavailable.Contains((branch.Id, dish.Id))), Category(dish));
+        dish.SortOrder, PaidQuantities.GetValueOrDefault(dish.Id), Branches.Count(branch => Unavailable.Contains((branch.Id, dish.Id))), Category(dish), dish.AddonIds);
 
     internal static MenuCategoryDto? Category(Dish dish) => dish.CategoryDefinition is { } category
-        ? new(category.Id, category.Name, category.IsAddon, category.SortOrder, category.IsActive) : null;
+        ? new(category.Id, category.Name, category.IsAddon, category.SortOrder, category.IsActive, category.AddonIds) : null;
 }

@@ -3519,6 +3519,55 @@
         ]
       }
     },
+    "/api/v1/owner/dishes/reorder": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Cập nhật thứ tự hiển thị món",
+        "operationId": "reorderOwnerDishes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderIdsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/owner/branches/{branchId}/dishes": {
       "get": {
         "tags": [
@@ -4628,6 +4677,55 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/owner/menu/categories/reorder": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Cập nhật thứ tự danh mục",
+        "operationId": "reorderOwnerCategories",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderIdsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8436,6 +8534,16 @@
           "isActive": {
             "type": "boolean",
             "default": true
+          },
+          "addonIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "additionalProperties": false
@@ -8736,6 +8844,16 @@
                 "$ref": "#/components/schemas/MenuCategoryDto"
               }
             ]
+          },
+          "addonIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -8790,6 +8908,16 @@
               "null",
               "string"
             ]
+          },
+          "addonIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "additionalProperties": false
@@ -8995,6 +9123,16 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "addonIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -9092,6 +9230,16 @@
                 "$ref": "#/components/schemas/MenuCategoryDto"
               }
             ]
+          },
+          "addonIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -9158,6 +9306,16 @@
                 "$ref": "#/components/schemas/MenuCategoryDto"
               }
             ]
+          },
+          "addonIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -10531,6 +10689,22 @@
           "At"
         ],
         "default": "None"
+      },
+      "ReorderIdsRequest": {
+        "required": [
+          "orderedIds"
+        ],
+        "type": "object",
+        "properties": {
+          "orderedIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "ResetManagerPasswordRequest": {
         "required": [

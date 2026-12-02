@@ -14,10 +14,13 @@ namespace Bepthaymao.Api.Endpoints.Menu;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DishInputRequest([property: JsonRequired] string Name, [property: JsonRequired] long Price,
     [property: JsonRequired] DishCategory Category, string? Description = null, string? ImageUrl = null, bool IsFeatured = false, int SortOrder = 0, Guid? CategoryId = null,
-    string? ImageUploadKey = null)
+    string? ImageUploadKey = null, IReadOnlyList<Guid>? AddonIds = null)
 {
-    internal DishInputData ToData() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId, ImageUploadKey);
+    internal DishInputData ToData() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId, ImageUploadKey, AddonIds);
 }
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ReorderIdsRequest([property: JsonRequired] IReadOnlyList<Guid> OrderedIds);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DishAvailabilityRequest([property: JsonRequired] bool IsAvailable);
@@ -102,6 +105,12 @@ public static class MenuEndpoints
             return TypedResults.NoContent();
         }).WithName("deleteOwnerDish").WithSummary("Xóa món (xóa mềm)").WithDescription("Xóa món (xóa mềm)")
             .ProducesOwnerProblems().ProducesProblem(StatusCodes.Status404NotFound);
+        owner.MapPost("/dishes/reorder", async Task<NoContent> (ReorderIdsRequest request,
+            [FromServices] ICommandHandler<ReorderOwnerDishesCommand, bool> handler, CancellationToken cancellationToken) =>
+        {
+            await handler.Handle(new(request.OrderedIds), cancellationToken);
+            return TypedResults.NoContent();
+        }).WithName("reorderOwnerDishes").WithSummary("Cập nhật thứ tự hiển thị món").ProducesOwnerProblems();
         owner.MapGet("/branches/{branchId:guid}/dishes", async (Guid branchId,
             [FromServices] IQueryHandler<ListBranchDishesQuery, IReadOnlyList<BranchDishDto>> handler, CancellationToken cancellationToken) =>
             TypedResults.Ok(await handler.Handle(new(branchId), cancellationToken)))

@@ -30,20 +30,21 @@ public interface IMenuStore
 }
 
 public sealed record MenuDishDto(Guid Id, string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, MenuCategoryDto? CategoryInfo = null);
+    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, MenuCategoryDto? CategoryInfo = null, IReadOnlyList<Guid>? AddonIds = null);
 
 public sealed record MenuDishBranchDto(Guid BranchId, string Name, bool IsAvailable, bool IsOpenNow);
 
 public sealed record MenuDishDetailDto(Guid Id, string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, IReadOnlyList<MenuDishBranchDto> Branches, MenuCategoryDto? CategoryInfo = null);
+    bool IsFeatured, long OrderCount, IReadOnlyList<Guid> UnavailableBranchIds, IReadOnlyList<MenuDishBranchDto> Branches, MenuCategoryDto? CategoryInfo = null,
+    IReadOnlyList<Guid>? AddonIds = null);
 
 public sealed record DishDto(Guid Id, string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder, long OrderCount, int UnavailableBranchCount, MenuCategoryDto? CategoryInfo = null);
+    bool IsFeatured, int SortOrder, long OrderCount, int UnavailableBranchCount, MenuCategoryDto? CategoryInfo = null, IReadOnlyList<Guid>? AddonIds = null);
 
 public sealed record DishInputData(string Name, string? Description, long Price, string? ImageUrl, DishCategory Category,
-    bool IsFeatured, int SortOrder, Guid? CategoryId = null, string? ImageUploadKey = null)
+    bool IsFeatured, int SortOrder, Guid? CategoryId = null, string? ImageUploadKey = null, IReadOnlyList<Guid>? AddonIds = null)
 {
-    public DishDetails ToDetails() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId);
+    public DishDetails ToDetails() => new(Name, Description, Price, ImageUrl, Category, IsFeatured, SortOrder, CategoryId, AddonIds);
 }
 
 public sealed record BranchDishDto(Guid DishId, Guid BranchId, string Name, long Price, string? ImageUrl, DishCategory Category, bool IsAvailable,

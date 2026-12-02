@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bepthaymao.Api.Endpoints.Menu;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CategoryInputRequest([property: JsonRequired] string Name, int SortOrder = 0, bool IsActive = true);
+public sealed record CategoryInputRequest([property: JsonRequired] string Name, int SortOrder = 0, bool IsActive = true, IReadOnlyList<Guid>? AddonIds = null);
 
 public static class CategoryEndpoints
 {
@@ -26,15 +26,21 @@ public static class CategoryEndpoints
             .WithName("listOwnerCategories").WithSummary("Danh mục của chuỗi, kể cả danh mục ẩn").WithDescription("Chỉ danh mục thuộc chuỗi được cấp quyền.").ProducesOwnerProblems();
         owner.MapPost("", async (CategoryInputRequest input, [FromServices] ICurrentUser actor, [FromServices] ICategoryCatalog categories, CancellationToken token) =>
         {
-            MenuCategoryDto category = await categories.CreateAsync(actor.OwnerId ?? throw new ForbiddenException(), new(input.Name, input.SortOrder, input.IsActive), token);
+            MenuCategoryDto category = await categories.CreateAsync(actor.OwnerId ?? throw new ForbiddenException(), new(input.Name, input.SortOrder, input.IsActive, input.AddonIds), token);
             return TypedResults.Created($"/api/v1/owner/menu/categories/{category.Id}", category);
         }).WithName("createOwnerCategory").WithSummary("Thêm danh mục thường").WithDescription("Không tạo thêm danh mục đặc biệt qua API này.")
             .ProducesOwnerProblems().ProducesProblem(400).ProducesProblem(409);
         owner.MapPut("/{categoryId:guid}", async (Guid categoryId, CategoryInputRequest input, [FromServices] ICurrentUser actor,
             [FromServices] ICategoryCatalog categories, CancellationToken token) =>
-            TypedResults.Ok(await categories.UpdateAsync(actor.OwnerId ?? throw new ForbiddenException(), categoryId, new(input.Name, input.SortOrder, input.IsActive), token)))
+            TypedResults.Ok(await categories.UpdateAsync(actor.OwnerId ?? throw new ForbiddenException(), categoryId, new(input.Name, input.SortOrder, input.IsActive, input.AddonIds), token)))
             .WithName("updateOwnerCategory").WithSummary("Sửa tên, thứ tự hoặc hiển thị danh mục").WithDescription("Không đổi chức năng nhóm ăn kèm khi đổi tên; không cho ẩn nhóm đặc biệt.")
             .ProducesOwnerProblems().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
+        owner.MapPost("/reorder", async Task<NoContent> (ReorderIdsRequest input, [FromServices] ICurrentUser actor,
+            [FromServices] ICategoryCatalog categories, CancellationToken token) =>
+        {
+            await categories.ReorderAsync(actor.OwnerId ?? throw new ForbiddenException(), input.OrderedIds, token);
+            return TypedResults.NoContent();
+        }).WithName("reorderOwnerCategories").WithSummary("Cập nhật thứ tự danh mục").ProducesOwnerProblems();
         owner.MapDelete("/{categoryId:guid}", async Task<NoContent> (Guid categoryId, [FromServices] ICurrentUser actor,
             [FromServices] ICategoryCatalog categories, CancellationToken token) =>
         {

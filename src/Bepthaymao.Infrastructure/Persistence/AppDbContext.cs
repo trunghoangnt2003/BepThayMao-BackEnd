@@ -191,6 +191,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             category.HasAlternateKey(value => new { value.OwnerId, value.Id });
             category.Property(value => value.Name).HasMaxLength(60);
             category.Property(value => value.NormalizedName).HasMaxLength(120);
+            category.Property(value => value.AddonIdsJson).HasColumnType("jsonb");
             category.Property(value => value.LegacyCategory).HasConversion<string>().HasMaxLength(20);
             // Tên chỉ duy nhất trong danh mục còn dùng; LegacyCategory giữ duy nhất cả khi đã xóa để seed không tạo lại.
             category.HasIndex(value => new { value.OwnerId, value.NormalizedName }).IsUnique().HasFilter("deleted_at IS NULL");
@@ -207,6 +208,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
             dish.Property(value => value.Name).HasMaxLength(Dish.NameMaxLength);
             dish.Property(value => value.Description).HasMaxLength(Dish.DescriptionMaxLength);
             dish.Property(value => value.ImageUrl).HasMaxLength(500);
+            dish.Property(value => value.AddonIdsJson).HasColumnType("jsonb");
             dish.Property(value => value.Category).HasConversion<string>().HasMaxLength(20);
             dish.HasOne<Owner>().WithMany().HasForeignKey(value => value.OwnerId).OnDelete(DeleteBehavior.Restrict);
             dish.HasIndex(value => new { value.OwnerId, value.Category, value.SortOrder });
