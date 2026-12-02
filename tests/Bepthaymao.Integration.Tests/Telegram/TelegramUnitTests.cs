@@ -50,7 +50,7 @@ public sealed class TelegramUnitTests
     {
         TelegramKeyboard pending = TelegramOrderPresenter.KeyboardFor(OrderStatus.PendingPayment, _orderId)!;
 
-        Assert.Equal(["✅ Đã nhận tiền", "❌ Hủy đơn"], pending.Rows[0].Select(button => button.Text));
+        Assert.Equal(["Đã nhận tiền", "Hủy đơn"], pending.Rows[0].Select(button => button.Text));
         Assert.Equal([TelegramButtonStyle.Success, TelegramButtonStyle.Danger], pending.Rows[0].Select(button => button.Style));
         Assert.Equal(TelegramOrderAction.ConfirmPayment, TelegramCallbackData.Decode(pending.Rows[0][0].CallbackData)!.Action);
         Assert.Equal(TelegramOrderAction.CancelMenu, TelegramCallbackData.Decode(pending.Rows[0][1].CallbackData)!.Action);
