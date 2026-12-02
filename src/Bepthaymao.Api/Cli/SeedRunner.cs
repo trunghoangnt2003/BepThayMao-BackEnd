@@ -35,6 +35,8 @@ public sealed class SeedRunner(AppDbContext db, AccountSeeder accounts, MenuSamp
             if (await accounts.EnsureManagerAsync(item.Id, item.ManagerIdentifier!, options.ManagerPassword!, cancellationToken)) managers++;
         // Thực đơn và banner mẫu đi cùng cơ sở mẫu: chỉ ở Development, chỉ khi Owner chưa có món.
         int sampleDishes = document is { IsSample: true } && !skipSample ? await menuSample.SeedAsync(ownerId, cancellationToken) : 0;
+        if (document is { IsSample: true } && !skipSample)
+            await menuSample.SeedPoliciesAsync(ownerId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(created ? "created" : "unchanged", branches.Inserted, branches.Updated, branches.Unchanged, managers,
             skipSample ? "bỏ qua cơ sở mẫu ngoài môi trường Development" : null, sampleDishes);

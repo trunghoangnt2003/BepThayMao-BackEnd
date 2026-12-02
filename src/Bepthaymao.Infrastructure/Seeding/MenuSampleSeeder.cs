@@ -47,4 +47,32 @@ public sealed class MenuSampleSeeder(AppDbContext db, TimeProvider clock)
         await db.SaveChangesAsync(cancellationToken);
         return dishes.Count;
     }
+
+    private static readonly (PolicyKind Kind, string Body)[] _samplePolicies =
+    [
+        (PolicyKind.Terms, "Khi đặt món tại Bếp Thầy Mao, khách hàng xác nhận thông tin người nhận và địa chỉ giao hàng là chính xác. Đơn hàng chỉ được bếp tiếp nhận và chế biến sau khi thanh toán thành công."),
+        (PolicyKind.Privacy, "Bếp Thầy Mao chỉ thu thập tên, số điện thoại và địa chỉ giao hàng để xử lý đơn và giao tận nơi. Thông tin không chia sẻ cho bên thứ ba ngoài đơn vị vận chuyển nếu cần."),
+        (PolicyKind.Delivery, "Đơn đặt trong giờ mở cửa được chế biến và giao nóng từ cơ sở gần nhất theo bán kính phục vụ. Phí giao hàng được thông báo hoặc thanh toán riêng khi nhận hàng tùy khu vực."),
+        (PolicyKind.Payment, "Hỗ trợ thanh toán chuyển khoản VietQR theo mã đơn hàng trên hệ thống. Đơn hàng chờ thanh toán quá thời hạn sẽ tự động hủy."),
+        (PolicyKind.Refund, "Nếu món giao sai, thiếu hoặc không đạt chất lượng do lỗi từ bếp, khách hàng vui lòng liên hệ cơ sở trong vòng 30 phút kể từ khi nhận hàng để được đổi món mới hoặc hoàn tiền."),
+        (PolicyKind.Complaint, "Mọi phản ánh về chất lượng món ăn hoặc thái độ phục vụ xin gửi trực tiếp tới số hotline của cơ sở trên đơn hàng để được giải quyết trong ngày."),
+    ];
+
+    public async Task<int> SeedPoliciesAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        HashSet<PolicyKind> existing = [.. await db.ShopPolicies
+            .Where(policy => policy.OwnerId == ownerId)
+            .Select(policy => policy.Kind)
+            .ToListAsync(cancellationToken)];
+        DateTimeOffset now = clock.GetUtcNow();
+        int added = 0;
+        foreach ((PolicyKind kind, string body) in _samplePolicies)
+        {
+            if (existing.Contains(kind)) continue;
+            db.ShopPolicies.Add(ShopPolicy.Create(ownerId, kind, body, now));
+            added++;
+        }
+        if (added > 0) await db.SaveChangesAsync(cancellationToken);
+        return added;
+    }
 }
