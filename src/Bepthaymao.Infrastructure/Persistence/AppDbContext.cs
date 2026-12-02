@@ -460,7 +460,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IDataSc
                 continue;
             }
             if (entry.State != EntityState.Modified || !entry.Property(value => value.Status).IsModified) continue;
-            if (order.Status == OrderStatus.Paid || order.CancellationKind == CancellationKind.Expired) continue;
+            // Thanh toán (kể cả tự chuyển sang Accepted, ADR-0026) đã có order.paid; hết hạn đã có order.expired.
+            bool paidNow = entry.Property(value => value.PaymentStatus).IsModified
+                && entry.Property(value => value.PaymentStatus).OriginalValue == PaymentStatus.Unpaid
+                && order.PaymentStatus != PaymentStatus.Unpaid;
+            if (paidNow || order.Status == OrderStatus.Paid || order.CancellationKind == CancellationKind.Expired) continue;
             DateTimeOffset at = order.LastTransitionAt ?? order.CancelledAt ?? DateTimeOffset.UtcNow;
             AddOrderEvent("order.status_changed", at, new
             {

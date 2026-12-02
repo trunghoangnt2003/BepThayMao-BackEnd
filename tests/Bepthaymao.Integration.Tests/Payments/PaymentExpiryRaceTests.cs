@@ -57,7 +57,7 @@ public sealed class PaymentExpiryRaceTests(InfrastructureFixture infrastructure)
         using IServiceScope scope = _world.OpenScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Order final = await db.Orders.AsNoTracking().SingleAsync(value => value.Id == order.Id, Token);
-        Assert.Equal(OrderStatus.Paid, final.Status);
+        Assert.Equal(OrderStatus.Accepted, final.Status);
         Assert.Null(final.CancellationKind);
         Assert.Null(final.CancelReason);
         Assert.Equal(expectedPayments, await db.Payments.CountAsync(value => value.OrderId == order.Id, Token));
@@ -151,7 +151,7 @@ public sealed class PaymentExpiryRaceTests(InfrastructureFixture infrastructure)
         using IServiceScope check = _world.OpenScope();
         AppDbContext verify = check.ServiceProvider.GetRequiredService<AppDbContext>();
         Order restored = await verify.Orders.SingleAsync(value => value.Id == expired.Id, Token);
-        Assert.Equal(OrderStatus.Paid, restored.Status);
+        Assert.Equal(OrderStatus.Accepted, restored.Status);
         Assert.True(restored.RestoredFromExpiry);
         Assert.True(restored.LatePayment);
         Order kept = await verify.Orders.SingleAsync(value => value.Id == cancelled.Id, Token);

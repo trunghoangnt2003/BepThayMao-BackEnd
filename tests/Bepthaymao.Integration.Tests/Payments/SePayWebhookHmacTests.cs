@@ -91,7 +91,7 @@ public sealed partial class SePayWebhookTests
         using HttpResponseMessage response = await client.SendAsync(request, Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using IServiceScope scope = _factory.Services.CreateSystemScope();
-        Assert.Equal(OrderStatus.Paid, (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Orders.SingleAsync(Token)).Status);
+        Assert.Equal(OrderStatus.Accepted, (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Orders.SingleAsync(Token)).Status);
     }
 
     [Fact]

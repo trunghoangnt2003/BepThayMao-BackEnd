@@ -21,6 +21,30 @@ public sealed class OrderPaymentTests
     }
 
     [Fact]
+    public void PaymentDuringOpeningHoursAcceptsOrderWithoutManualStep()
+    {
+        Order order = NewOrder();
+        Assert.True(order.ReceivePayment(40000, _now.AddMinutes(1), _now.AddMinutes(2), autoAccept: true));
+        Assert.Equal(OrderStatus.Accepted, order.Status);
+        Assert.Equal(_now.AddMinutes(2), order.AcceptedAt);
+        Assert.Equal(PaymentStatus.Paid, order.PaymentStatus);
+        Assert.Throws<DomainRuleException>(() => order.Accept(_now.AddMinutes(3)));
+        order.StartPreparing(_now.AddMinutes(3));
+        Assert.Equal(OrderStatus.Preparing, order.Status);
+    }
+
+    [Fact]
+    public void ExpiredOrderRestoredDuringOpeningHoursIsAccepted()
+    {
+        Order order = NewOrder();
+        Assert.True(order.Expire(_now.AddMinutes(15)));
+        Assert.True(order.ReceivePayment(40000, _now.AddMinutes(17), _now.AddMinutes(18), autoAccept: true));
+        Assert.Equal(OrderStatus.Accepted, order.Status);
+        Assert.Equal(PaymentStatus.LatePaid, order.PaymentStatus);
+        Assert.True(order.RestoredFromExpiry);
+    }
+
+    [Fact]
     public void ExpiredOrderIsRestoredByLatePayment()
     {
         Order order = NewOrder();
