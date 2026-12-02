@@ -31,6 +31,8 @@ x-api-env: &api-env
   ReverseProxy__KnownNetworks__0: 172.30.0.0/24
   AllowedHosts: ${PUBLIC_HOST:?};api
   Auth__RefreshCookie__Secure: "true"
+  # SameOriginFilter chặn refresh/logout khi Origin không nằm trong danh sách; thiếu dòng này thì F5 là mất phiên.
+  Auth__AllowedOrigins__0: https://${PUBLIC_HOST:?}
   Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
   SePay__WebhookKey: ${SEPAY_WEBHOOK_KEY:?}
   # ADR-0022: ảnh trên MinIO; presigned URL ký theo host công khai để khớp host trình duyệt gọi qua Traefik.
