@@ -277,7 +277,7 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         "PUT /owner/branches/{branchId}/telegram" => new JsonObject { ["chatId"] = -999 },
         "POST /owner/branches/{branchId}/manager/reset-password" => new JsonObject { ["newPassword"] = "mat-khau-moi-ma-tran-12" },
         "POST /owner/dishes" or "PUT /owner/dishes/{dishId}" => new JsonObject { ["name"] = "Món ma trận", ["price"] = 10000, ["category"] = "XoiMan" },
-        "POST /owner/dishes/reorder" or "POST /owner/menu/categories/reorder" => new JsonObject { ["ids"] = new JsonArray() },
+        "POST /owner/dishes/reorder" or "POST /owner/menu/categories/reorder" => new JsonObject { ["orderedIds"] = new JsonArray() },
         "PUT /owner/branches/{branchId}/dishes/{dishId}/availability" or "PUT /manager/dishes/{dishId}/availability"
             or "POST /owner/branches/{branchId}/dishes/availability" or "POST /manager/dishes/availability" => new JsonObject { ["isAvailable"] = true },
         "POST /owner/shop-content/banners" or "PUT /owner/shop-content/banners/{bannerId}" => new JsonObject { ["title"] = "Banner ma trận", ["sortOrder"] = 0, ["isActive"] = true },
