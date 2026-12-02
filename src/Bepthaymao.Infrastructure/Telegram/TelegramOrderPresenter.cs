@@ -15,8 +15,8 @@ public static class TelegramOrderPresenter
     public static TelegramKeyboard? KeyboardFor(OrderStatus status, Guid orderId) => status switch
     {
         OrderStatus.PendingPayment => TelegramKeyboard.Row(
-            new TelegramButton("✅ Đã nhận tiền", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId), Style: TelegramButtonStyle.Success),
-            new TelegramButton("❌ Hủy đơn", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId), Style: TelegramButtonStyle.Danger)),
+            new TelegramButton("Đã nhận tiền", TelegramCallbackData.Encode(TelegramOrderAction.ConfirmPayment, orderId), Style: TelegramButtonStyle.Success),
+            new TelegramButton("Hủy đơn", TelegramCallbackData.Encode(TelegramOrderAction.CancelMenu, orderId), Style: TelegramButtonStyle.Danger)),
         _ => null
     };
 
