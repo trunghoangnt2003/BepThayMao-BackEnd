@@ -53,7 +53,7 @@ internal sealed class StaffAccessMiddleware(RequestDelegate next)
 
     private static string? PermissionForOperation(string? operation, PathString path) => operation switch
     {
-        "getMyStaffAccess" => "",
+        "getMyStaffAccess" or "changeMyPassword" => "",
         "getPermissionCatalog" => "roles.manage",
         "listStaffRoles" => "roles.manage|accounts.read",
         "createStaffRole" or "updateStaffRole" or "deleteStaffRole" => "roles.manage",

@@ -140,6 +140,8 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
         new("GET", "/me/telegram/link", false, false, 200, AnyStaff: true),
         new("DELETE", "/me/telegram/link", false, false, 204, AnyStaff: true),
         new("GET", "/me/access", false, false, 200, AnyStaff: true),
+        // 400 = qua xác thực và phân quyền, dừng ở mật khẩu hiện tại sai; 204 sẽ thu hồi JWT dùng chung của ma trận.
+        new("POST", "/me/password", false, false, 400, AnyStaff: true),
         new("GET", "/owner/permissions", true, false, 200),
         new("GET", "/owner/roles", true, false, 200),
         new("POST", "/owner/roles", true, false, 201),
@@ -306,6 +308,7 @@ public sealed partial class AuthorizationMatrixTests(MatrixWorldFixture fixture)
             ["isActive"] = true,
         },
         "POST /owner/staff/{userId}/reset-password" => new JsonObject { ["password"] = "mat-khau-moi-ma-tran-12" },
+        "POST /me/password" => new JsonObject { ["currentPassword"] = "khong-phai-mat-khau-12", ["newPassword"] = "mat-khau-moi-ma-tran-12" },
         "POST /owner/menu/categories" or "PUT /owner/menu/categories/{categoryId}" => new JsonObject
         {
             ["name"] = $"Danh mục ma trận {Interlocked.Increment(ref _createdManagers)}",
