@@ -49,9 +49,9 @@ http:
         maxRequestBodyBytes: 3145728
     rate-global:
       rateLimit:
-        average: 50
+        average: 100
         period: 1s
-        burst: 100
+        burst: 200
     secure-headers:
       headers:
         contentTypeNosniff: true

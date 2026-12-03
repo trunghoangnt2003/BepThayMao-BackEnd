@@ -4,6 +4,6 @@ metadata:
   name: rate-global
 spec:
   rateLimit:
-    average: 50
+    average: 100
     period: 1s
-    burst: 100
+    burst: 200

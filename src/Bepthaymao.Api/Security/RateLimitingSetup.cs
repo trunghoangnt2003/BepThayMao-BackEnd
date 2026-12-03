@@ -13,9 +13,9 @@ internal static class RateLimitingSetup
 {
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
-        int permitLimit = configuration.GetValue("RateLimiting:Public:PermitLimit", 120);
+        int permitLimit = configuration.GetValue("RateLimiting:Public:PermitLimit", 600);
         int windowSeconds = configuration.GetValue("RateLimiting:Public:WindowSeconds", 60);
-        int loginPermitLimit = configuration.GetValue("RateLimiting:Login:PermitLimit", 10);
+        int loginPermitLimit = configuration.GetValue("RateLimiting:Login:PermitLimit", 30);
         int loginWindowSeconds = configuration.GetValue("RateLimiting:Login:WindowSeconds", 60);
         services.AddSingleton<LoginAttemptLimiter>();
         services.AddRateLimiter(options =>
