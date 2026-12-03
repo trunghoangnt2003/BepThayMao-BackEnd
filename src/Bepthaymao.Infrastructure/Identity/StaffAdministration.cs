@@ -254,6 +254,26 @@ internal sealed class StaffAdministration(AppDbContext db, UserManager<AppUser> 
         if (branches.Count is 0 or > 100 || branches.Any(id => id == Guid.Empty)) throw Invalid("branchIds", "Chọn từ một đến 100 cơ sở hợp lệ.");
     }
 
+    public async Task ChangeOwnPasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken)
+    {
+        StaffAccessDto actor = await access.ResolveAsync(userId, cancellationToken) ?? throw new ForbiddenException();
+        if (newPassword.Length is < 10 or > 128) throw Invalid("newPassword", "Mật khẩu mới phải từ 10 đến 128 ký tự.");
+        if (string.Equals(newPassword, currentPassword, StringComparison.Ordinal)) throw Invalid("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại.");
+        AppUser user = await users.FindByIdAsync(userId.ToString()) ?? throw new ForbiddenException();
+        await ((IUnitOfWork)db).ExecuteInTransactionAsync(async token =>
+        {
+            IdentityResult changed = await users.ChangePasswordAsync(user, currentPassword, newPassword);
+            if (changed.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+                throw Invalid("currentPassword", "Mật khẩu hiện tại không đúng.");
+            Check(changed);
+            user.AccessVersion++;
+            Check(await users.UpdateAsync(user));
+            await refreshTokens.RevokeAllForUserAsync(user.Id, token);
+            Audit(actor, userId, user.Id, "account.password-change", new { }, new { SessionsRevoked = true });
+            await SaveAsync(token);
+        }, cancellationToken);
+    }
+
     private static void ValidatePassword(string password)
     {
         if (password.Length is < 10 or > 128) throw Invalid("password", "Mật khẩu phải từ 10 đến 128 ký tự.");

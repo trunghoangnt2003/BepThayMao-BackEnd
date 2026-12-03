@@ -32,6 +32,8 @@ public interface IStaffAdministration
     /// <summary>Xóa mềm tài khoản: khóa, thu hồi phiên, giải phóng tên đăng nhập; không xóa chủ chuỗi hay chính mình.</summary>
     Task DeleteAccountAsync(Guid actorId, Guid userId, CancellationToken cancellationToken);
     Task ResetPasswordAsync(Guid actorId, Guid userId, string password, CancellationToken cancellationToken);
+    /// <summary>Tự đổi mật khẩu: kiểm mật khẩu hiện tại, thu hồi mọi phiên (kể cả phiên đang dùng).</summary>
+    Task ChangeOwnPasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken);
 }
 
 public static class PermissionCatalog
