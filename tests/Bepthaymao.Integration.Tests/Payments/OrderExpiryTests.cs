@@ -104,7 +104,7 @@ public sealed class OrderExpiryTests(InfrastructureFixture infrastructure) : IAs
         }
         _world.Clock.Advance(TimeSpan.FromMinutes(30));
         Assert.Equal(0, await SweepAsync());
-        Assert.Equal(OrderStatus.Paid, (await ReloadAsync(paid)).Status);
+        Assert.Equal(OrderStatus.Accepted, (await ReloadAsync(paid)).Status);
         Assert.Equal(CancellationKind.ByCustomer, (await ReloadAsync(cancelled)).CancellationKind);
         Assert.Empty(await ExpiredEventOrderIdsAsync());
     }

@@ -18,14 +18,14 @@ internal static class NotificationWorld
             .ExecuteSqlAsync($"UPDATE branches SET telegram_chat_id = {chatId} WHERE id = {branchId}", Token);
     }
 
-    public static async Task<Order> PlacePaidAsync(PaymentWorld world, int paidMinutesAgo = 0)
+    public static async Task<Order> PlacePaidAsync(PaymentWorld world, int paidMinutesAgo = 0, bool autoAccept = false)
     {
         Order order = await world.PlaceAsync();
         using IServiceScope scope = world.OpenScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Order tracked = await db.Orders.SingleAsync(value => value.Id == order.Id, Token);
         DateTimeOffset paidAt = world.Clock.GetUtcNow().AddMinutes(-paidMinutesAgo);
-        Assert.True(tracked.ReceivePayment(tracked.ItemsTotal, paidAt, paidAt));
+        Assert.True(tracked.ReceivePayment(tracked.ItemsTotal, paidAt, paidAt, autoAccept));
         await db.SaveChangesAsync(Token);
         return tracked;
     }

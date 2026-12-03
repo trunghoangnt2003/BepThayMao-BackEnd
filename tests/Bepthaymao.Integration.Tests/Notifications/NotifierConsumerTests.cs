@@ -227,7 +227,20 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         {
             AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             Order tracked = await db.Orders.SingleAsync(o => o.Id == order.Id, Token);
-            tracked.Accept(_world.Clock.GetUtcNow());
+            DateTimeOffset now = _world.Clock.GetUtcNow();
+            tracked.Accept(now);
+            // Nhận tay luôn đi qua ChangeOrderStatusFeature, nơi ghi audit kèm người bấm.
+            Guid managerId = await db.Users.Where(u => u.UserName == "manager-a").Select(u => u.Id).SingleAsync(Token);
+            db.OrderStatusChanges.Add(new OrderStatusChange
+            {
+                Id = Guid.CreateVersion7(),
+                OrderId = order.Id,
+                ActorUserId = managerId,
+                Source = StatusChangeSource.Telegram,
+                From = OrderStatus.Paid,
+                To = OrderStatus.Accepted,
+                At = now
+            });
             await db.SaveChangesAsync(Token);
         }
 
@@ -236,7 +249,22 @@ public sealed class NotifierConsumerTests(InfrastructureFixture infrastructure) 
         Assert.Single(sender.Sent);
         (long chatId, long messageId, string html) = Assert.Single(sender.Edits);
         Assert.Equal((NotificationWorld.ChatId, 501L), (chatId, messageId));
-        Assert.Contains("Nhận bởi", html, StringComparison.Ordinal);
+        Assert.Contains("Nhận bởi manager-a", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tự nhận", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PaidEventForAutoAcceptedOrderShowsSystemAcceptance()
+    {
+        await NotificationWorld.SetChatIdAsync(_world, _world.BranchA, NotificationWorld.ChatId);
+        Order order = await NotificationWorld.PlacePaidAsync(_world, autoAccept: true);
+        StubSender sender = new();
+
+        await ProcessAsync(sender, Envelope(Guid.NewGuid(), "order.paid", new { orderId = order.Id }));
+
+        string html = Assert.Single(sender.Sent).Html;
+        Assert.Contains("Tự nhận lúc", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nhận bởi", html, StringComparison.Ordinal);
     }
 
     [Fact]

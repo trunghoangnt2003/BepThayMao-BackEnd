@@ -62,6 +62,8 @@ public static class TelegramOrderPresenter
             OrderStatus.Paid => $"Trạng thái: Đã thanh toán lúc {Format(order.PaidAt)}, chờ nhận",
             OrderStatus.Cancelled when order.CancellationKind == CancellationKind.Expired => "Trạng thái: Hết hạn thanh toán",
             OrderStatus.Cancelled when order.CancellationKind == CancellationKind.ByCustomer => "Trạng thái: Khách đã hủy",
+            // Thanh toán trong giờ mở cửa thì hệ thống tự nhận, không có người bấm (ADR-0026).
+            OrderStatus.Accepted when string.IsNullOrWhiteSpace(actorName) => $"Tự nhận lúc {Format(order.AcceptedAt)} (thanh toán trong giờ mở cửa)",
             OrderStatus.Accepted => $"Nhận bởi {actor} lúc {Format(order.AcceptedAt)}",
             OrderStatus.Preparing => "Trạng thái: Đang chuẩn bị",
             OrderStatus.Delivering => "Trạng thái: Đang giao",
