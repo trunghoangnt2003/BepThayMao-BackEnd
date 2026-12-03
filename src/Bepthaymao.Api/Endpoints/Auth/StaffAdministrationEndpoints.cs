@@ -19,6 +19,8 @@ public sealed record UpdateStaffRequest([property: JsonRequired] string DisplayN
     [property: JsonRequired] IReadOnlyList<Guid> BranchIds, [property: JsonRequired] bool IsActive);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ResetStaffPasswordRequest([property: JsonRequired] string Password);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ChangeMyPasswordRequest([property: JsonRequired] string CurrentPassword, [property: JsonRequired] string NewPassword);
 
 public static class StaffAdministrationEndpoints
 {
@@ -28,6 +30,15 @@ public static class StaffAdministrationEndpoints
             TypedResults.Ok(await access.ResolveAsync(user.UserId ?? throw new ForbiddenException(), token) ?? throw new ForbiddenException()))
             .RequireAuthorization(PolicyNames.StaffOnly).WithTags("Auth").WithName("getMyStaffAccess")
             .WithSummary("Quyền và phạm vi cơ sở hiện hành").WithDescription("Không lấy quyền từ tên vai trò; server kiểm lại mỗi request.");
+        v1.MapPost("/me/password", async (ChangeMyPasswordRequest request, [FromServices] ICurrentUser user,
+            [FromServices] IStaffAdministration staff, CancellationToken token) =>
+        {
+            await staff.ChangeOwnPasswordAsync(Actor(user), request.CurrentPassword ?? "", request.NewPassword ?? "", token);
+            return TypedResults.NoContent();
+        }).RequireAuthorization(PolicyNames.StaffOnly).RequireRateLimiting(RateLimitPolicies.Login).WithTags("Auth").WithName("changeMyPassword")
+            .WithSummary("Tự đổi mật khẩu của tài khoản đang đăng nhập")
+            .WithDescription("Cần mật khẩu hiện tại; thu hồi mọi phiên, kể cả phiên đang dùng, nên phải đăng nhập lại.")
+            .ProducesProblem(400).ProducesProblem(401).ProducesProblem(429);
         RouteGroupBuilder owner = v1.MapGroup("/owner").RequireAuthorization(PolicyNames.OwnerOnly).WithTags("Owner");
         owner.MapGet("/permissions", () => TypedResults.Ok(PermissionCatalog.Definitions))
             .WithName("getPermissionCatalog").WithSummary("Danh sách quyền được hệ thống hỗ trợ").WithDescription("Chỉ cấp quyền thuộc catalog này.").ProducesOwnerProblems();
